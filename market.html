@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>로스트아크 거래소 시세 대시보드 v3</title>
+<title>로스트아크 거래소 시세 대시보드 v4</title>
 <style>
 .viz-root {
   color-scheme: light;
@@ -96,13 +96,18 @@ tbody tr.sel { background: var(--surface-0); box-shadow: inset 3px 0 0 var(--ser
 .stat .v { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; }
 details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px; }
 .help { font-size: 12px; color: var(--text-secondary); line-height: 1.6; }
+.wlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 12px; margin-top: 10px; max-height: 420px; overflow-y: auto; }
+.wlist label { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.wlist label:hover { background: var(--surface-0); }
+.wlist label.off .name { color: var(--text-secondary); font-weight: 400; }
+.wlist label.dirty { box-shadow: inset 3px 0 0 var(--warning); }
 .empty { padding: 30px; text-align: center; color: var(--text-secondary); }
 </style>
 </head>
 <body>
 <div class="viz-root">
   <h1>로스트아크 거래소 시세 대시보드</h1>
-  <div class="sub">수집기(Apps Script)가 쌓은 시세를 불러옵니다 · v3</div>
+  <div class="sub">수집기(Apps Script)가 쌓은 시세를 불러옵니다 · v4</div>
 
   <div class="card">
     <div class="row">
@@ -125,6 +130,30 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px
     </details>
   </div>
 
+  <div class="card" id="watchPanel" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <div class="row" role="group" aria-label="관리 구분">
+        <button data-wcat="강화 재료" aria-pressed="true">강화 재료</button>
+        <button data-wcat="생활 재료" aria-pressed="false">생활 재료</button>
+        <button data-wcat="보석" aria-pressed="false">보석</button>
+      </div>
+      <input type="search" id="wq" placeholder="이름으로 거르기 (예: 야금술)">
+    </div>
+    <div class="row" style="margin-top:10px; justify-content:space-between">
+      <div class="row">
+        <button id="wAllOn">보이는 항목 모두 체크</button>
+        <button id="wAllOff">보이는 항목 모두 해제</button>
+        <span class="status" id="wCount"></span>
+      </div>
+      <div class="row">
+        <button id="wCancel">닫기</button>
+        <button class="primary" id="wSave">저장</button>
+      </div>
+    </div>
+    <div class="wlist" id="wList"></div>
+    <div class="help" style="margin-top:8px">체크를 해제한 품목은 다음 수집부터 기록하지 않습니다. 이미 쌓인 데이터는 시트에 그대로 남고, 다시 체크하면 다음 정각 수집부터 표에 나타납니다.</div>
+  </div>
+
   <div class="card">
     <div class="row" style="justify-content:space-between">
       <div class="row" role="group" aria-label="구분">
@@ -133,7 +162,7 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px
         <button data-cat="보석" aria-pressed="false">보석 (경매장)</button>
       </div>
       <div class="row">
-        <label class="status" id="hideBooksWrap"><input type="checkbox" id="hideBooks"> 야금술·재봉술 숨기기</label>
+        <button id="btnWatch">추적 품목 관리</button>
         <input type="search" id="q" placeholder="품목 검색">
       </div>
     </div>
@@ -286,9 +315,7 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px
     }).join('');
     if (!state.data) { $('tbody').innerHTML = `<tr><td class="empty" colspan="${cols.length}">데이터 없음</td></tr>`; return; }
 
-    const hideBooks = state.cat === '강화 재료' && $('hideBooks').checked;
-    let rows = state.data.items.filter(it => catOf(it) === state.cat)
-      .filter(it => !hideBooks || !/야금술|재봉술/.test(it.name))
+    let rows = state.data.items.filter(it => catOf(it) === state.cat && it.tracked !== false)
       .filter(it => !state.q || it.name.includes(state.q))
       .map(it => Object.assign({ it }, metrics(it), it));
     const k = state.sortKey;
@@ -506,7 +533,7 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px
     state.data = d;
     const latest = d.items.reduce((a, it) => (it.ts && it.ts > a ? it.ts : a), '');
     const ageH = latest ? (Date.now() - Date.parse(latest)) / 3600000 : null;
-    const cnt = c => d.items.filter(x => catOf(x) === c).length;
+    const cnt = c => d.items.filter(x => catOf(x) === c && x.tracked !== false).length;
     let msg = `${state.demo ? '[데모] ' : ''}강화 재료 ${cnt('강화 재료')}종 · 생활 재료 ${cnt('생활 재료')}종 · 보석 ${cnt('보석')}종 · 마지막 수집 ${latest ? fmtHour(Date.parse(latest)) : '–'}`;
     if (ageH != null && ageH > 3) msg += ` · ⚠ ${nf0.format(ageH)}시간째 새 데이터 없음 (트리거·점검 확인)`;
     if (d.lastLog && d.lastLog.level === 'ERROR') msg += ` · 최근 오류: ${d.lastLog.message}`;
@@ -566,13 +593,89 @@ details summary { cursor: pointer; color: var(--text-secondary); font-size: 13px
   document.querySelectorAll('[data-cat]').forEach(b => b.addEventListener('click', () => {
     state.cat = b.dataset.cat;
     document.querySelectorAll('[data-cat]').forEach(x => x.setAttribute('aria-pressed', x === b));
-    syncHideBooks();
     renderTable();
   }));
-  $('hideBooks').checked = store.get('hideBooks', '1') === '1';
-  $('hideBooks').addEventListener('change', () => { store.set('hideBooks', $('hideBooks').checked ? '1' : '0'); renderTable(); });
-  const syncHideBooks = () => { $('hideBooksWrap').style.visibility = state.cat === '강화 재료' ? 'visible' : 'hidden'; };
-  syncHideBooks();
+  /* ---------- 추적 품목 관리 ---------- */
+  const watch = { items: [], pending: {}, cat: '강화 재료', q: '' };
+  const wTracked = it => (it.key in watch.pending ? watch.pending[it.key] : it.tracked);
+  const wVisible = () => watch.items.filter(it => it.category === watch.cat && (!watch.q || it.name.includes(watch.q)));
+
+  function renderWatch() {
+    const vis = wVisible();
+    $('wList').innerHTML = vis.length ? vis.map(it => {
+      const on = wTracked(it), dirty = it.key in watch.pending;
+      return `<label class="${on ? '' : 'off'} ${dirty ? 'dirty' : ''}"><input type="checkbox" data-wkey="${esc(it.key)}" ${on ? 'checked' : ''}>
+        <span><span class="name">${esc(it.name)}</span><span class="grade">${esc(it.grade || '')}${it.bundle > 1 ? ' · ' + it.bundle + '개' : ''}</span></span></label>`;
+    }).join('') : '<div class="empty">해당 품목 없음</div>';
+    const inCat = watch.items.filter(it => it.category === watch.cat);
+    const nDirty = Object.keys(watch.pending).length;
+    $('wCount').textContent = `${watch.cat} 추적 ${inCat.filter(wTracked).length} / ${inCat.length}` + (nDirty ? ` · 저장 안 된 변경 ${nDirty}건` : '');
+  }
+
+  function setPending(it, on) {
+    if (on === it.tracked) delete watch.pending[it.key]; else watch.pending[it.key] = on;
+  }
+
+  async function openWatch() {
+    $('watchPanel').style.display = '';
+    watch.pending = {};
+    $('wList').innerHTML = '<div class="empty">불러오는 중…</div>';
+    try {
+      if (state.demo) {
+        watch.items = state.data.items.map(it => ({ key: it.key, name: it.name, grade: it.grade, bundle: it.bundle, category: catOf(it), tracked: it.tracked !== false }));
+      } else {
+        if (!state.url) throw new Error('먼저 URL로 데이터를 불러오세요.');
+        const d = await jsonp(state.url, { action: 'items' });
+        if (d.error) throw new Error(d.error);
+        watch.items = d.items;
+      }
+      watch.items.sort((a, b) => a.name.localeCompare(b.name, 'ko', { numeric: true }));
+      renderWatch();
+    } catch (err) {
+      $('wList').innerHTML = `<div class="empty">목록을 불러오지 못했습니다: ${esc(err.message)}</div>`;
+    }
+  }
+
+  async function saveWatch() {
+    const on = [], off = [];
+    Object.entries(watch.pending).forEach(([k, v]) => (v ? on : off).push(k));
+    if (!on.length && !off.length) { $('watchPanel').style.display = 'none'; return; }
+    $('wSave').disabled = true;
+    try {
+      if (state.demo) {
+        state.data.items.forEach(it => { if (it.key in watch.pending) it.tracked = watch.pending[it.key]; });
+        applyData(state.data);
+      } else {
+        const r = await jsonp(state.url, { action: 'setTracked', on: JSON.stringify(on), off: JSON.stringify(off) });
+        if (r.error) throw new Error(r.error);
+        await load();
+      }
+      watch.pending = {};
+      $('watchPanel').style.display = 'none';
+      setStatus($('status').textContent + ` · 추적 품목 저장 완료 (켜기 ${on.length}, 끄기 ${off.length})`);
+    } catch (err) {
+      $('wCount').textContent = '저장 실패: ' + err.message;
+    } finally {
+      $('wSave').disabled = false;
+    }
+  }
+
+  $('btnWatch').addEventListener('click', () => {
+    if ($('watchPanel').style.display === 'none') { watch.cat = state.cat; syncWcat(); openWatch(); }
+    else $('watchPanel').style.display = 'none';
+  });
+  const syncWcat = () => document.querySelectorAll('[data-wcat]').forEach(x => x.setAttribute('aria-pressed', x.dataset.wcat === watch.cat));
+  document.querySelectorAll('[data-wcat]').forEach(b => b.addEventListener('click', () => { watch.cat = b.dataset.wcat; syncWcat(); renderWatch(); }));
+  $('wq').addEventListener('input', e => { watch.q = e.target.value.trim(); renderWatch(); });
+  $('wList').addEventListener('change', e => {
+    const k = e.target.dataset.wkey; if (!k) return;
+    const it = watch.items.find(x => x.key === k); if (it) setPending(it, e.target.checked);
+    renderWatch();
+  });
+  $('wAllOn').addEventListener('click', () => { wVisible().forEach(it => setPending(it, true)); renderWatch(); });
+  $('wAllOff').addEventListener('click', () => { wVisible().forEach(it => setPending(it, false)); renderWatch(); });
+  $('wCancel').addEventListener('click', () => { watch.pending = {}; $('watchPanel').style.display = 'none'; });
+  $('wSave').addEventListener('click', saveWatch);
   [['baseDay', '2026-11-19'], ['baseFrom', '2026-11-13'], ['baseTo', '2026-11-19']].forEach(([id, def]) => {
     $(id).value = store.get(id, def);
     $(id).addEventListener('change', () => { store.set(id, $(id).value); renderTable(); renderDetail(); });
