@@ -70,7 +70,11 @@ dialog::backdrop{background:#0009}
 dialog form{display:grid;gap:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 auto}
 .acct summary h2{flex:1}.none{color:var(--soft);font-size:14px;padding-bottom:20px}
-#a-find{display:flex;gap:8px;align-items:end}#a-find label{flex:1}#a-find button{flex:none}#aerr.info{color:var(--go)}.nick{display:block;font-size:13px;color:var(--soft)}
+#a-find{display:flex;gap:8px;align-items:end}#a-find label{flex:1}#a-find button{flex:none}#aerr.info{color:var(--go)}.sorting .nick{pointer-events:none}.nick{cursor:pointer;display:block;font-size:13px;color:var(--soft)}
+#a-pick[hidden]{display:none}#a-pick{display:grid;gap:8px}.ph{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}.ph span{flex:1}
+#a-list{max-height:min(380px,38vh);overflow-y:auto;border:1px solid var(--line);border-radius:6px}
+#a-list label{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:52px;padding:6px 12px;cursor:pointer}#a-list label+label{border-top:1px solid var(--line)}
+#a-list input{width:20px;height:20px;min-height:0;margin:0;accent-color:var(--go)}#a-list b{color:var(--ink);font-size:16px}#a-list small{display:block;font-size:13px}#a-list b em{font-style:normal;font-weight:400;font-size:13px;color:var(--go);margin-left:8px}#a-list strong{color:var(--ink);font-size:16px}#a-list label:has(:checked){background:var(--tint)}
 #err,#aerr{color:var(--hot);font-size:14px}
 #toast{position:fixed;left:16px;right:16px;bottom:16px;margin:auto;width:fit-content;max-width:calc(100% - 32px);display:flex;gap:12px;align-items:center;background:var(--ink);color:var(--bg);border-radius:8px;padding:6px 8px 6px 16px;min-height:52px}
 #toast button{background:none;border-color:currentColor}
@@ -124,7 +128,8 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 <dialog id="pdlg"><h2 id="pt"></h2><div id="plist"></div><div class="row"><button type="button" id="pout">자리 비우기</button><button type="button" id="pclose">닫기</button></div></dialog>
 <dialog id="dlg"><form id="form" novalidate><h2 id="dt"></h2>
 <label>계정<input id="f-account" list="accts" autocomplete="off" maxlength="20"></label><datalist id="accts"></datalist>
-<label>캐릭터<input id="f-name" autocomplete="off" maxlength="20"></label>
+<label>표시 이름 (직업)<input id="f-name" autocomplete="off" maxlength="20"></label>
+<label>닉네임 (비워도 돼요)<input id="f-nick" autocomplete="off" maxlength="20"></label>
 <label>현재 투력<input id="f-power" inputmode="numeric" autocomplete="off"></label>
 <p id="err" role="alert"></p>
 <div class="row" id="more"><button type="button" id="del">삭제</button></div>
@@ -132,7 +137,8 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 <dialog id="adlg"><form id="aform" novalidate><h2 id="at"></h2>
 <div id="a-find"><label>캐릭터 이름으로 불러오기<input id="a-look" autocomplete="off" maxlength="20" placeholder="원정대의 아무 캐릭터 이름"></label><button type="button" id="a-go">불러오기</button></div>
 <label>계정 이름<input id="a-name" autocomplete="off" maxlength="20"></label>
-<label><span id="a-lab"></span><textarea id="a-chars" rows="6" placeholder="창술 10400&#10;도화가 5600"></textarea></label>
+<div id="a-pick" hidden><div class="ph"><span id="a-cnt" aria-live="polite"></span><button type="button" id="a-all"></button></div><div id="a-list" role="group" aria-label="추가할 캐릭터 선택"></div></div>
+<label id="a-hand"><span id="a-lab"></span><textarea id="a-chars" rows="6" placeholder="창술 10400&#10;도화가 5600"></textarea></label>
 <p id="aerr" role="alert"></p>
 <div class="row" id="amore"><button type="button" id="aup">위로</button><button type="button" id="adown">아래로</button><button type="button" id="adel"></button></div>
 <div class="row"><button type="button" id="acancel">닫기</button><button class="main">저장</button></div></form></dialog>
@@ -201,7 +207,7 @@ $('sortbtn').onclick=()=>{const on=document.body.classList.toggle('sorting');$('
 /* 캐릭터 표 */
 const mkRow=id=>{const tr=el('tr'),td=[0,1,2].map(()=>tr.appendChild(el('td')));
   const g=td[0].appendChild(mkGrip());grab(g,tr);
-  const b=td[0].appendChild(el('button','nm'));b.onclick=()=>open(id);const k=td[0].appendChild(el('small','nick'));
+  const b=td[0].appendChild(el('button','nm'));b.onclick=()=>open(id);const k=td[0].appendChild(el('small','nick'));k.onclick=()=>open(id);
   const i=td[1].appendChild(el('input','pw'));i.id='p-'+id;i.inputMode='numeric';i.autocomplete='off';
   i.onfocus=()=>i.select();i.onkeydown=e=>{if(e.key==='Enter')i.blur();if(e.key==='Escape'){i.value=fmt(data.chars.get(id).power);i.blur()}};
   i.onchange=()=>{const c=data.chars.get(id),v=num(i.value);if(!c)return;
@@ -261,14 +267,14 @@ const last=a=>a.reduce((m,x)=>Math.max(m,x.order??0),0)+1;
 /* 캐릭터 추가·수정 */
 function open(id,vals){const c=id?data.chars.get(id):null;if(id&&!c)return;editing=id;$('dt').textContent=c?'캐릭터 수정':'캐릭터 추가';$('more').hidden=!c;$('err').textContent='';
   $('accts').replaceChildren(...acctNames().map(a=>{const o=el('option');o.value=a;return o}));
-  const v=vals||[c?.account??acctNames()[0]??'',c?.name??'',c?fmt(c.power):''];['account','name','power'].forEach((k,i)=>$('f-'+k).value=v[i]);
+  const v=vals||[c?.account??acctNames()[0]??'',c?.name??'',c?fmt(c.power):'',c?.nick??''];['account','name','power','nick'].forEach((k,i)=>$('f-'+k).value=v[i]??'');
   if(!$('dlg').open)$('dlg').showModal();if(!c)$('f-name').focus();if(locked)lock()}
 $('add').onclick=()=>open(null);$('cancel').onclick=()=>$('dlg').close();
-$('form').onsubmit=e=>{e.preventDefault();const account=$('f-account').value.trim(),name=$('f-name').value.trim(),power=num($('f-power').value);
-  if(!account||!name||power===null){$('err').textContent=!account?'계정을 적어 주세요.':!name?'캐릭터를 적어 주세요.':'투력은 숫자로 적어 주세요.';return}
+$('form').onsubmit=e=>{e.preventDefault();const account=$('f-account').value.trim(),name=$('f-name').value.trim(),power=num($('f-power').value),nick=$('f-nick').value.trim();
+  if(!account||!name||power===null){$('err').textContent=!account?'계정을 적어 주세요.':!name?'표시 이름을 적어 주세요.':'투력은 숫자로 적어 주세요.';return}
   if(editing){const o=data.chars.get(editing);if(!o){$('err').textContent='다른 사람이 삭제한 캐릭터예요.';return}
-    const p='characters/'+editing;save(`${name} 정보를 저장했어요.`,[['update',p,{account,name,power}]],[['update',p,{account:o.account,name:o.name,power:o.power}]])}
-  else{const p='characters/'+db.collection('characters').doc().id;save(`${name}을(를) 추가했어요.`,[['set',p,{account,name,power,order:last(chars)}]],[['delete',p]])}
+    const p='characters/'+editing;save(`${name} 정보를 저장했어요.`,[['update',p,{account,name,power,nick}]],[['update',p,{account:o.account,name:o.name,power:o.power,nick:o.nick??''}]])}
+  else{const p='characters/'+db.collection('characters').doc().id;save(`${name}을(를) 추가했어요.`,[['set',p,{account,name,power,nick,order:last(chars)}]],[['delete',p]])}
   $('dlg').close()};
 $('del').onclick=()=>{const v=data.chars.get(editing),p='characters/'+editing;$('dlg').close();if(v)save(`${v.name}을(를) 삭제했어요.`,[['delete',p]],[['set',p,{...v}]])};
 
@@ -278,17 +284,28 @@ const setNames=n=>['set','config/accounts',{names:n}];
 const parse=t=>{const out=[];for(const line of t.split('\n').map(x=>x.trim()).filter(Boolean)){const m=line.match(/^(.+?)[\s,:]+([\d,]+)(?:\s+(\S{1,20}))?$/),p=m&&num(m[2]);if(!m||p===null||m[1].length>20)return{bad:line};out.push({name:m[1],power:p,nick:m[3]??''})}return{out}};
 function openAcct(n,v){if(n&&!acctNames().includes(n))return;acct=n;const k=chars.filter(c=>c.account===n).length;$('at').textContent=n?'계정 수정':'계정 추가';$('amore').hidden=!n;$('aerr').textContent='';
   $('a-lab').textContent=(n?'추가할 캐릭터':'캐릭터')+' (한 줄에 이름과 투력, 비워도 돼요)';$('adel').textContent='계정 삭제';$('adel').dataset.sure='';$('adel').dataset.k=k;
-  $('a-name').value=v?.[0]??n??'';$('a-chars').value=v?.[1]??'';$('a-look').value='';$('a-find').hidden=!db?.lookup;$('aerr').className='';lookSeq++;$('a-go').disabled=false;$('a-go').textContent='불러오기';if(!$('adlg').open)$('adlg').showModal();if(!n)$(db?.lookup?'a-look':'a-name').focus();if(locked)lock()}
-/* 로스트아크 API: 전투력 상위 6명을 아래 칸에 채운다. 이름은 시트에서 쓰던 직업 줄임말로 적고 실제 캐릭터명은 뒤에 붙인다 */
+  $('a-name').value=v?.[0]??n??'';$('a-chars').value=v?.[1]??'';setPicks([]);$('a-look').value='';$('a-find').hidden=!db?.lookup;$('aerr').className='';lookSeq++;$('a-go').disabled=false;$('a-go').textContent='불러오기';if(!$('adlg').open)$('adlg').showModal();if(!n)$(db?.lookup?'a-look':'a-name').focus();if(locked)lock()}
+/* 로스트아크 API: 전투력이 가장 높은 캐릭터가 있는 서버의 캐릭터를 모두 보여 주고 체크한 것만 저장한다. 이름은 시트에서 쓰던 직업 줄임말, 실제 캐릭터명은 nick */
 const SHORT={'디스트로이어':'디트','홀리나이트':'홀나','슬레이어':'슬레','배틀마스터':'배마','인파이터':'인파','기공사':'기공','스트라이커':'스커','브레이커':'브커','데빌헌터':'데헌','블래스터':'블래','호크아이':'호크','스카우터':'스카','건슬링어':'건슬','아르카나':'알카','소서리스':'소서','블레이드':'블레','소울이터':'소울','기상술사':'기상','가디언나이트':'가나','창술사':'창술','차원술사':'차원','트레이서':'트레'};
 const LOOKERR={no_api_key:'Apps Script의 스크립트 속성에 LOA_API_KEY를 넣어 주세요.',bad_api_key:'로스트아크 API 키가 맞지 않거나 만료됐어요.',api_busy:'API 요청이 많아요. 1분 뒤에 다시 시도해 주세요.',api_down:'로스트아크 API가 응답하지 않아요. 점검 중일 수 있어요.',not_found:'그 이름의 캐릭터를 찾지 못했어요.',no_power:'전투력이 표시된 캐릭터가 없어요.',no_key:'편집 암호를 넣어야 불러올 수 있어요.'};
-let lookSeq=0;
+let lookSeq=0,picks=[];
+/* 불러온 캐릭터와 이미 있는 캐릭터의 짝. 캐릭터명이 같은 것이 먼저, 캐릭터명이 없는 기존 캐릭터는 같은 직업끼리 투력 순으로 짝짓는다 */
+const pairUp=list=>{const have=acct?chars.filter(c=>c.account===acct).sort((a,b)=>b.power-a.power):[],used=new Set,m=new Map;
+  for(const c of list)if(c.nick){const h=have.find(h=>h.nick===c.nick&&!used.has(h));if(h){m.set(c,h);used.add(h)}}
+  for(const c of list)if(c.nick&&!m.has(c)){const h=have.find(h=>!h.nick&&!used.has(h)&&clsOf(h.name)===clsOf(c.name));if(h){m.set(c,h);used.add(h)}}
+  return m};
+const countPicks=()=>{const k=picks.filter(c=>c.box.checked).length;$('a-cnt').textContent=`${picks.length}명 중 ${k}명 선택`;$('a-all').textContent=k===picks.length?'모두 해제':'모두 선택'};
+function setPicks(list){picks=list;$('a-pick').hidden=!list.length;$('a-hand').hidden=list.length>0&&!$('a-chars').value.trim();const m=pairUp(list);
+  $('a-list').replaceChildren(...list.map((c,i)=>{const l=el('label'),b=l.appendChild(el('input')),d=l.appendChild(el('span')),t=d.appendChild(el('b','',c.name));b.type='checkbox';b.checked=acct?m.has(c):i<6;b.onchange=countPicks;c.box=b;if(m.has(c))t.appendChild(el('em','','등록됨'));d.appendChild(el('small','',c.nick+(c.level?` · Lv. ${fmt(Math.floor(c.level))}`:'')));l.appendChild(el('strong','',c.power?fmt(c.power):'투력 없음'));return l}));
+  $('a-list').scrollTop=0;countPicks()}
+$('a-all').onclick=()=>{const on=picks.some(c=>!c.box.checked);for(const c of picks)c.box.checked=on;countPicks()};
 $('a-go').onclick=async()=>{const q=$('a-look').value.trim(),e=$('aerr'),b=$('a-go');e.className='';if(!q){e.textContent='캐릭터 이름을 적어 주세요.';return}
   if(!server.lookup){e.textContent='Apps Script를 새 버전으로 배포하면 쓸 수 있어요.';return}
   const n=++lookSeq;b.disabled=true;b.textContent='찾는 중';e.textContent='';
-  try{const r=await db.lookup(q);if(n!==lookSeq)return;const cnt={};
-    $('a-chars').value=r.chars.map(c=>{const s=SHORT[c.cls]??c.cls,k=cnt[s]=(cnt[s]??0)+1;return`${s}${k>1?k:''} ${c.power} ${c.nick}`}).join('\n');
-    if(!$('a-name').value.trim())$('a-name').value=q;e.className='info';e.textContent=`원정대 ${r.total}명 중 전투력 상위 ${r.chars.length}명이에요. 확인하고 저장을 눌러 주세요.`}
+  try{const r=await db.lookup(q);if(n!==lookSeq)return;
+    setPicks(r.chars.map(c=>({name:SHORT[c.cls]??c.cls,power:c.power,nick:c.nick,level:c.level})));
+    if(!$('a-name').value.trim())$('a-name').value=q;e.className='info';
+    e.textContent=!r.server?'지금은 상위 6명만 보여요. Apps Script를 새 버전으로 배포하면 서버의 모든 캐릭터가 나와요.':`${r.server} 서버의 캐릭터예요. ${acct?'등록된 캐릭터는 투력만 갱신하고, 나머지는 체크한 것만 추가해요.':'추가할 캐릭터를 체크하고 저장을 눌러 주세요.'}`}
   catch(x){if(n===lookSeq)e.textContent=LOOKERR[x?.code]??'불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
   finally{if(n===lookSeq){b.disabled=false;b.textContent='불러오기'}}};
 $('a-look').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('a-go').click()}};
@@ -300,12 +317,11 @@ $('aform').onsubmit=e=>{e.preventDefault();const n=$('a-name').value.trim(),{out
   const ops=[],un=[],o=last(chars);
   if(n!==acct){ops.push(setNames(acct?all.map(x=>x===acct?n:x):[...all,n]));un.push(setNames(all))}
   if(acct&&n!==acct)for(const c of chars.filter(c=>c.account===acct)){ops.push(['update','characters/'+c.id,{account:n}]);un.push(['update','characters/'+c.id,{account:acct}])}
-  /* 불러온 캐릭터가 이미 있으면 새로 만들지 않고 투력만 갱신한다. 캐릭터명이 없는 줄은 같은 직업끼리 투력 순으로 짝짓는다 */
-  const have=acct?chars.filter(c=>c.account===acct).sort((a,b)=>b.power-a.power):[],used=new Set,pairs=new Map;let renewed=0;
-  for(const c of out)if(c.nick){const h=have.find(h=>h.nick===c.nick);if(h){pairs.set(c,h);used.add(h)}}
-  for(const c of out)if(c.nick&&!pairs.has(c)){const h=have.find(h=>!h.nick&&!used.has(h)&&clsOf(h.name)===clsOf(c.name));if(h){pairs.set(c,h);used.add(h)}}
-  out.forEach((c,i)=>{const h=pairs.get(c);if(h){renewed++;ops.push(['update','characters/'+h.id,{power:c.power,nick:c.nick}]);un.push(['update','characters/'+h.id,{power:h.power,nick:h.nick??''}]);return}
-    const p='characters/'+db.collection('characters').doc().id;ops.push(['set',p,{account:n,...c,order:o+i}]);un.push(['delete',p])});
+  /* 이미 있는 캐릭터는 새로 만들지 않고 투력만 갱신한다. 전투력이 없는 캐릭터는 기존 투력을 그대로 둔다 */
+  const on=picks.filter(c=>c.box.checked),hand=out.filter(c=>!c.nick||!on.some(p=>p.nick===c.nick)),pairs=pairUp([...picks,...hand]);let renewed=0;
+  const names=new Set([...chars.filter(c=>acct&&c.account===acct),...hand].map(c=>c.name)),free=b=>{let x=b;for(let k=2;names.has(x);k++)x=b+k;names.add(x);return x};
+  [...on,...hand].forEach((c,i)=>{const h=pairs.get(c),{power,nick}=c;if(h){renewed++;ops.push(['update','characters/'+h.id,{power:power||h.power,nick}]);un.push(['update','characters/'+h.id,{power:h.power,nick:h.nick??''}]);return}
+    const p='characters/'+db.collection('characters').doc().id;ops.push(['set',p,{account:n,name:c.box?free(c.name):c.name,power,nick,order:o+i}]);un.push(['delete',p])});
   $('adlg').close();if(ops.length)save(acct?`${n} 계정을 저장했어요.${renewed?` 기존 캐릭터 ${renewed}명은 투력을 갱신했어요.`:''}`:`${n} 계정을 추가했어요.`,ops,un)};
 $('adel').onclick=()=>{const b=$('adel'),mine=chars.filter(c=>c.account===acct),all=acctNames();
   if(!b.dataset.sure){b.dataset.sure=1;b.textContent=`정말 삭제 (캐릭터 ${mine.length}명 포함)`;return}
@@ -486,7 +502,7 @@ async function start(h){slow();db=window.claude?await claude.use('db'):sheetDb(S
   if(!window.claude)db.doc('config/server').onSnapshot(s=>{server=s.data()??{};shared=!!server.parties;render()},fail);
   if(h?.dlg){const t=setInterval(()=>{if(got.chars){clearInterval(t);open(h.dlg.id,h.dlg.v)}},200);setTimeout(()=>clearInterval(t),10000)}
   if(h?.acct){const t=setInterval(()=>{if(!$('addacct').disabled){clearInterval(t);openAcct(h.acct.id,h.acct.v)}},200);setTimeout(()=>clearInterval(t),10000)}}
-const hot=window.claude?.hot;hot?.snapshot?.(()=>$('dlg').open?{dlg:{id:editing,v:['account','name','power'].map(k=>$('f-'+k).value)}}:$('adlg').open?{acct:{id:acct,v:[$('a-name').value,$('a-chars').value]}}:{});
+const hot=window.claude?.hot;hot?.snapshot?.(()=>$('dlg').open?{dlg:{id:editing,v:['account','name','power','nick'].map(k=>$('f-'+k).value)}}:$('adlg').open?{acct:{id:acct,v:[$('a-name').value,$('a-chars').value]}}:{});
 route();
 if(!window.claude&&!SHEET_URL)state('Apps Script 웹 앱 주소가 아직 없어요. 이 파일의 SHEET_URL에 넣어 주세요.');else hot?.ready?hot.ready(start):start(hot?.data);
 }</script></body></html>
