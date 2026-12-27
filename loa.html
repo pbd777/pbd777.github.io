@@ -38,7 +38,8 @@ input{width:100%;min-height:44px;border:1px solid var(--line);border-radius:6px;
 .sorting #list tr{display:flex;align-items:center;gap:12px;padding:3px 0;border-bottom:1px solid var(--line);background:var(--bg);user-select:none;-webkit-user-select:none}
 .sorting #list td{border:0;padding:0;width:auto!important}
 .sorting #list td:first-child{flex:1;display:flex;align-items:center;gap:8px}
-.sorting .grip{display:block}
+.sorting .grip{display:block}.sorting .edit{display:none}.sorting .acct summary::before{display:none}
+.moving .acct>:not(summary){display:none!important}.acct.drag{background:var(--tint);outline:2px solid var(--go)}
 .sorting .nm{pointer-events:none;text-decoration:none}
 .sorting .pw{pointer-events:none;background:none;border-color:transparent;width:110px}
 .sorting #list tr.drag{background:var(--tint);outline:2px solid var(--go)}
@@ -148,21 +149,27 @@ const lock=()=>{for(const e of document.querySelectorAll('#list input,#cfg input
 const saveOrder=async body=>{const old=chars.map(c=>c.id),mine=[...body.rows].map(r=>r.dataset.id),set=new Set(mine),q=[...mine],ids=old.map(i=>set.has(i)?q.shift():i);
   if(ids.join()===old.join())return;const was=order;order=ids;
   if(await run([['set','config/order',{ids}]]))say('순서를 저장했어요.',[['set','config/order',{ids:old}]]);else{order=was;render()}};
-const grab=(g,tr)=>{
-  g.onkeydown=e=>{const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!d)return;e.preventDefault();const o=d<0?tr.previousElementSibling:tr.nextElementSibling;if(!o)return;d<0?tr.after(o):tr.before(o);saveOrder(tr.parentNode)};
-  g.onpointerdown=e=>{if(e.button||locked)return;e.preventDefault();const id=e.pointerId,body=tr.parentNode;let y=e.clientY,raf;tr.classList.add('drag');
+const saveAccts=async()=>{const old=acctNames(),names=[...$('list').children].map(x=>x.dataset.n);if(names.join('\n')===old.join('\n'))return;const was=accts;accts=names;
+  if(await run([setNames(names)]))say('계정 순서를 저장했어요.',[setNames(old)]);else{accts=was;render()}};
+/* 계정을 끄는 동안에는 이름 줄만 남기고, 잡은 줄이 손가락 아래에 그대로 있게 위치를 맞춘다 */
+const fold=(e,on)=>{const y=e.getBoundingClientRect().top;document.body.classList.toggle('moving',on);$('list').style.marginTop='';
+  if(on)$('list').style.marginTop=y-e.getBoundingClientRect().top+'px';else e.scrollIntoView({block:'nearest'})};
+const grab=(g,tr,put=saveOrder,whole=false)=>{
+  g.onkeydown=e=>{const d=e.key==='ArrowUp'?-1:e.key==='ArrowDown'?1:0;if(!d)return;e.preventDefault();const o=d<0?tr.previousElementSibling:tr.nextElementSibling;if(!o)return;d<0?tr.after(o):tr.before(o);put(tr.parentNode)};
+  g.onpointerdown=e=>{if(e.button||locked)return;e.preventDefault();const id=e.pointerId,body=tr.parentNode;let y=e.clientY,raf;tr.classList.add('drag');$('toast').hidden=true;if(whole)fold(tr,true);
     /* 끄는 줄은 그대로 두고 이웃 줄을 옮긴다. 그래야 터치가 끊기지 않는다 */
     const step=()=>{const p=tr.previousElementSibling,n=tr.nextElementSibling;
       if(p&&y<p.getBoundingClientRect().bottom)tr.after(p);else if(n&&y>n.getBoundingClientRect().top)tr.before(n);
       if(y<60)scrollBy(0,-8);else if(y>innerHeight-60)scrollBy(0,8);raf=requestAnimationFrame(step)};
-    const mv=e=>{if(e.pointerId===id)y=e.clientY},end=e=>{if(e.pointerId!==id)return;cancelAnimationFrame(raf);tr.classList.remove('drag');
-      removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);if(e.type==='pointerup')saveOrder(body);else render()};
+    const mv=e=>{if(e.pointerId===id)y=e.clientY},end=e=>{if(e.pointerId!==id)return;cancelAnimationFrame(raf);tr.classList.remove('drag');if(whole)fold(tr,false);
+      removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);if(e.type==='pointerup')put(body);else render()};
     addEventListener('pointermove',mv);addEventListener('pointerup',end);addEventListener('pointercancel',end);raf=requestAnimationFrame(step)}};
+const mkGrip=()=>{const g=el('button','grip');g.innerHTML='<svg width="18" height="14" aria-hidden="true"><path d="M0 2h18M0 7h18M0 12h18" stroke="currentColor" stroke-width="2"/></svg>';return g};
 $('sortbtn').onclick=()=>{const on=document.body.classList.toggle('sorting');$('sortbtn').textContent=on?'편집 완료':'순서 편집';$('sortbtn').setAttribute('aria-pressed',on);$('add').hidden=$('addacct').hidden=on;hint()};
 
 /* 캐릭터 표 */
 const mkRow=id=>{const tr=el('tr'),td=[0,1,2].map(()=>tr.appendChild(el('td')));
-  const g=td[0].appendChild(el('button','grip'));g.innerHTML='<svg width="18" height="14" aria-hidden="true"><path d="M0 2h18M0 7h18M0 12h18" stroke="currentColor" stroke-width="2"/></svg>';grab(g,tr);
+  const g=td[0].appendChild(mkGrip());grab(g,tr);
   const b=td[0].appendChild(el('button','nm'));b.onclick=()=>open(id);
   const i=td[1].appendChild(el('input','pw'));i.id='p-'+id;i.inputMode='numeric';i.autocomplete='off';
   i.onfocus=()=>i.select();i.onkeydown=e=>{if(e.key==='Enter')i.blur();if(e.key==='Escape'){i.value=fmt(data.chars.get(id).power);i.blur()}};
@@ -200,7 +207,7 @@ function draw(force){
     const names=acctNames();
     for(const[n,x]of secs)if(!names.includes(n)){x.s.remove();secs.delete(n)}
     for(const n of names){let x=secs.get(n);
-      if(!x){const s=el('details','acct'),sm=s.appendChild(el('summary')),h=sm.appendChild(el('h2')),ed=sm.appendChild(el('button','edit','계정 수정')),none=s.appendChild(el('p','none','캐릭터가 없어요. 계정 수정이나 캐릭터 추가에서 넣어 주세요.'));ed.setAttribute('aria-label',n+' 계정 수정');ed.onclick=e=>{e.preventDefault();openAcct(n)};s.open=store.get('closed:'+n)!=='1';s.ontoggle=()=>store.set('closed:'+n,s.open?'0':'1');
+      if(!x){const s=el('details','acct'),sm=s.appendChild(el('summary')),gp=sm.appendChild(mkGrip()),h=sm.appendChild(el('h2')),ed=sm.appendChild(el('button','edit','계정 수정')),none=s.appendChild(el('p','none','캐릭터가 없어요. 계정 수정이나 캐릭터 추가에서 넣어 주세요.'));s.dataset.n=n;gp.id='ag-'+n;gp.setAttribute('aria-label',n+' 계정 순서 옮기기. 위아래 화살표 키로도 옮길 수 있어요.');gp.onclick=e=>e.preventDefault();grab(gp,s,saveAccts,true);ed.setAttribute('aria-label',n+' 계정 수정');ed.onclick=e=>{e.preventDefault();openAcct(n)};s.open=store.get('closed:'+n)!=='1';s.ontoggle=()=>store.set('closed:'+n,s.open?'0':'1');
         const t=s.appendChild(el('table')),head=t.appendChild(el('thead')).appendChild(el('tr'));x={s,h,t,none,head,body:t.appendChild(el('tbody'))};secs.set(n,x)}
       const show=chars.filter(c=>c.account===n);
       x.t.hidden=!show.length;x.none.hidden=show.length>0;
@@ -284,7 +291,7 @@ const sheetDb=url=>{
 
 /* 연결 */
 const state=t=>$('state').textContent=t;
-const hint=()=>state(db?.saving?.()?'시트에 저장하는 중이에요.':document.body.classList.contains('sorting')?'줄 왼쪽 손잡이를 끌어 순서를 바꾸세요.':'숫자를 눌러 바로 고칠 수 있어요.');
+const hint=()=>state(db?.saving?.()?'시트에 저장하는 중이에요.':document.body.classList.contains('sorting')?'손잡이를 끌어 계정이나 캐릭터 순서를 바꾸세요.':'숫자를 눌러 바로 고칠 수 있어요.');
 const slow=()=>{clearTimeout(timer);timer=setTimeout(()=>state('데이터 연결이 늦어지고 있어요. 보이는 값이 최신이 아닐 수 있어요.'),10000)};
 const fail=()=>{clearTimeout(timer);state('데이터 연결이 끊겼어요. 페이지를 다시 열어 주세요.');locked=true;lock()};
 const fresh={};
