@@ -71,6 +71,8 @@ dialog form{display:grid;gap:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 auto}
 .acct summary h2{flex:1}.none{color:var(--soft);font-size:14px;padding-bottom:20px}
 #a-find{display:flex;gap:8px;align-items:end}#a-find label{flex:1}#a-find button{flex:none}#aerr.info{color:var(--go)}.sorting .nick{pointer-events:none}.nick{cursor:pointer;display:block;font-size:13px;color:var(--soft)}
+.lvsel{appearance:none;-webkit-appearance:none;min-height:34px;margin-right:10px;padding:0 28px 0 10px;border:1px solid #ffffff80;border-radius:5px;font-size:14px;font-weight:700;color:#fff;background:var(--c) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 10px center}
+.lvsel option{background:var(--bg);color:var(--ink);font-weight:400}.st.out .lvsel{--c:#5b6668!important}.st.out{border-color:var(--line)}
 #a-pick[hidden]{display:none}#a-pick{display:grid;gap:8px}.ph{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--soft)}.ph span{flex:1}
 #a-list{max-height:min(380px,38vh);overflow-y:auto;border:1px solid var(--line);border-radius:6px}
 #a-list label{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:0 12px;align-items:center;min-height:52px;padding:6px 12px;cursor:pointer}#a-list label+label{border-top:1px solid var(--line)}
@@ -85,8 +87,8 @@ body:not(.sorting) #list tr{display:grid;grid-template-columns:repeat(2,minmax(0
 #list td{border:0;padding:0;width:auto!important}
 #list td:nth-child(3){grid-area:2/1}#list td:nth-child(2){grid-area:1/2/3/3}#list td:nth-child(1){grid-area:1/1}.nx{font-size:16px}.nx em{display:inline}
 .pw{max-width:130px;margin-left:auto;display:block}
-.st{height:100%;padding:0 0 8px;overflow:hidden;border-color:var(--line)}.st em{display:block;margin:0 0 6px;border-radius:0;padding:3px 10px}.st>:not(em){margin-left:10px}}
-@media(max-width:480px){.tools #state{flex-basis:100%}.tools button{flex:1}#v-power .tools button{flex:1 1 40%}}
+.st{height:100%;padding:0 0 8px;overflow:hidden;border-color:var(--line)}.st em{display:block;margin:0 0 6px;border-radius:0;padding:3px 10px}.st>:not(em){margin-left:10px}.st .lvsel{display:block;min-height:40px;margin-bottom:6px}}
+@media(max-width:480px){.tools #state{flex-basis:100%}.tools button{flex:1}#v-power .tools button,#v-party .tools button{flex:1 1 40%}}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
 nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;color:#fff}nav button[aria-current=page]{background:#fff;color:#0e4a4d;font-weight:700}
 .seg{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px}
@@ -105,6 +107,7 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 .pt p{font-size:13px;color:var(--soft);margin-top:6px}.pt p.warn{color:var(--hot);font-weight:500}
 #pool{margin-top:36px;border-top:2px solid var(--ink);padding-block:16px 56px}#pool>p{font-size:14px;color:var(--soft);margin-top:4px}#pool h3{margin-top:16px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{border:1px solid var(--line);border-radius:6px;padding:5px 10px;font-size:15px}.chips small{color:var(--soft);margin-left:6px;font-size:13px}
+#tdlg{width:min(760px,calc(100vw - 24px))}#tdlg[open]{display:grid;gap:12px}#tout{font-size:15px;line-height:1.6;overflow-wrap:anywhere}
 #pdlg{width:min(520px,calc(100vw - 24px));max-height:88vh}#pdlg[open]{display:flex;flex-direction:column;gap:12px}#plist{overflow:auto;flex:1;padding:2px}#plist .seat:disabled{opacity:.5;cursor:default}
 @media(max-width:820px){.pts{grid-template-columns:1fr}}
 @media(max-width:480px){.tools #pstate,.tools </style></head><body>
@@ -123,9 +126,10 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 <div class="seg" id="praid" role="group" aria-label="레이드"></div><div class="seg" id="plevel" role="group" aria-label="난이도"></div>
 <p id="pnote" hidden>지금은 이 기기에만 저장돼요. Apps Script를 새 버전으로 배포하면 구글 시트에 저장되고 다른 기기에서도 보여요.</p>
 <div class="tools"><span id="pstate" role="status"></span>
-<button id="pclear">모두 비우기</button><button id="padd"></button><button id="pauto" class="main">자동 추천</button></div>
+<button id="pclear">모두 비우기</button><button id="padd"></button><button id="ptext">텍스트로 출력</button><button id="pauto" class="main">자동 추천</button></div>
 <p id="psum"></p><div id="plistg"></div><section id="pool"></section></section>
 </main>
+<dialog id="tdlg"><h2>텍스트로 출력</h2><textarea id="tout" readonly rows="10" aria-label="파티 구성 텍스트"></textarea><div class="row"><button type="button" id="tclose">닫기</button><button type="button" id="tcopy" class="main">복사</button></div></dialog>
 <dialog id="pdlg"><h2 id="pt"></h2><div id="plist"></div><div class="row"><button type="button" id="pout">자리 비우기</button><button type="button" id="pclose">닫기</button></div></dialog>
 <dialog id="dlg"><form id="form" novalidate><h2 id="dt"></h2>
 <label>계정<input id="f-account" list="accts" autocomplete="off" maxlength="20"></label><datalist id="accts"></datalist>
@@ -168,6 +172,14 @@ const tag=(t,c,k='')=>tint(el('span','tag '+k,t),c);
 /* 같은 레이드의 난이도는 입장 횟수를 공유하므로 갈 수 있는 최고 난이도 하나만 고른다. 없으면 가장 낮은 난이도 */
 const groups=()=>{const m=new Map;for(const r of raids)m.set(r.name,[...(m.get(r.name)??[]),r]);for(const g of m.values())g.sort((a,b)=>a.cut-b.cut);return m};
 const pick=(p,g)=>g.findLast(r=>p>=r.cut)??g[0];
+/* 파티 참여: 캐릭터의 join에 "벨가르딘=미참, 세르카=마스터"처럼 적는다. 적지 않은 레이드는 갈 수 있는 최고 난이도로 참여한다.
+   goal은 참여할 난이도이고 미참이거나 컷에 못 미치면 null이다. */
+const OUT='미참';
+const joins=c=>new Map((c.join??'').split(',').map(x=>x.split('=').map(y=>y.trim())).filter(x=>x[0]&&x[1]));
+const goal=(c,raid)=>{const g=groups().get(raid),x=pick(c.power,g),w=joins(c).get(raid);if(c.power<x.cut||w===OUT)return null;return g.find(r=>r.level===w&&c.power>=r.cut)?.level??x.level};
+/* 고를 수 있는 난이도. 하드는 그보다 높은 난이도에 못 갈 때만 보여 준다 */
+const choices=(c,g)=>{const x=pick(c.power,g);return g.filter(r=>c.power>=r.cut&&(r.level!=='하드'||r===x))};
+const canJoin=()=>!!window.claude||!!server.join;
 const rname=r=>r.name+' '+r.level;
 
 /* 저장: 한 번에 하나씩, 실패하면 화면을 저장된 값으로 되돌린다 */
@@ -181,7 +193,7 @@ const run=ops=>chain=(db.batch?db.batch(ops):chain.then(async()=>{for(const[k,pa
 const save=async(msg,ops,undo)=>{if(await run(ops))say(msg,undo)};
 let tt;const say=(m,undo)=>{const t=$('toast');t.hidden=false;t.firstChild.textContent=m;t.lastChild.hidden=!undo;
   t.lastChild.onclick=async()=>{t.hidden=true;if(await run(undo))say('되돌렸어요.')};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,Math.max(7000,m.length*130))};
-const lock=()=>{for(const e of document.querySelectorAll('#list input,#cfg input,#list .grip,#sortbtn,#refresh,#add,#addacct,#aform input,#aform textarea,#aform button:not(#acancel),#form input,#form button:not(#cancel)'))e.disabled=locked};
+const lock=()=>{for(const e of document.querySelectorAll('#list input,#list select,#cfg input,#list .grip,#sortbtn,#refresh,#add,#addacct,#aform input,#aform textarea,#aform button:not(#acancel),#form input,#form button:not(#cancel)'))e.disabled=locked};
 
 /* 순서 편집: 끌어서 놓으면 전체 순서를 문서 하나(config/order)에 저장한다 */
 const saveOrder=async body=>{const old=chars.map(c=>c.id),mine=[...body.rows].map(r=>r.dataset.id),set=new Set(mine),q=[...mine],ids=old.map(i=>set.has(i)?q.shift():i);
@@ -220,25 +232,36 @@ const mkRow=id=>{const tr=el('tr'),td=[0,1,2].map(()=>tr.appendChild(el('td')));
 const paint=(r,c)=>{r.b.textContent=c.name;r.k.textContent=c.nick||'';r.g.setAttribute('aria-label',c.name+' 순서 옮기기. 위아래 화살표 키로도 옮길 수 있어요.');r.i.setAttribute('aria-label',c.name+' 현재 투력');
   if(document.activeElement!==r.i)r.i.value=fmt(c.power);
   const n=next(c.power);r.nx.replaceChildren(el('em','','다음 보상 '),n===null?'모두 달성':fmt(n));
+  /* 바뀐 것이 없으면 그대로 둬야 펼친 드롭다운이 닫히지 않는다 */
+  const sig=JSON.stringify([c.name,c.power,c.join,raids]);if(r.sig===sig)return;r.sig=sig;
   while(r.tr.cells.length>3)r.tr.lastChild.remove();
-  for(const[name,g]of groups()){const x=pick(c.power,g),s=judge(c.power,x),d=el('div','st s'+s);
-    if(s)tint(d,LC[x.level]);d.append(tint(el('em','tag',name),RC[name]));if(s)d.append(tag(x.level,LC[x.level],'lv'));d.append(el('b','',['컷 미달','입장 가능','공팟 적정'][s]));
-    if(s<2)d.append(el('small','',s?`공팟까지 ${fmt(x.party-c.power)}`:`${x.level} 컷까지 ${fmt(x.cut-c.power)}`));r.tr.appendChild(el('td')).append(d)}};
+  for(const[name,g]of groups()){const lv=goal(c,name),top=pick(c.power,g),out=lv===null&&c.power>=top.cut,x=g.find(r=>r.level===lv)??top,s=out?0:judge(c.power,x),d=el('div','st s'+s+(out?' out':''));
+    if(s)tint(d,LC[x.level]);d.append(tint(el('em','tag',name),RC[name]));if(s||out)d.append(mkSel(c,name,g,lv));d.append(el('b','',out?'파티 구성 제외':['컷 미달','입장 가능','공팟 적정'][s]));
+    if(s<2&&!out)d.append(el('small','',s?`공팟까지 ${fmt(x.party-c.power)}`:`${x.level} 컷까지 ${fmt(x.cut-c.power)}`));r.tr.appendChild(el('td')).append(d)}};
+const mkSel=(c,raid,g,lv)=>{const s=tint(el('select','lvsel'),LC[lv]);s.id=`j-${c.id}-${raid}`;s.disabled=locked;s.setAttribute('aria-label',`${c.name} ${raid} 파티 참여`);
+  for(const v of[OUT,...choices(c,g).map(r=>r.level)])s.append(new Option(v,v));s.value=lv??OUT;s.onchange=()=>setGoal(c.id,raid,s.value);return s};
+/* 최고 난이도를 고르면 기록을 지워 투력이 오를 때 따라 올라가게 한다. 다른 난이도의 자리에 있던 캐릭터는 자리에서 뺀다 */
+function setGoal(id,raid,v){const c=data.chars.get(id),r=rows.get(id);if(!c)return;
+  if(!canJoin()){say('Apps Script를 새 버전으로 배포하면 쓸 수 있어요.');r.sig='';render();return}
+  const m=joins(c),p='characters/'+id;v===pick(c.power,groups().get(raid)).level?m.delete(raid):m.set(raid,v);
+  const ops=[['update',p,{join:[...m].map(x=>x.join('=')).join(', ')}]],un=[['update',p,{join:c.join??''}]],w=placed(raid).get(id);let msg=v===OUT?`${c.name}: ${raid} 파티 구성에서 제외했어요.`:`${c.name}: ${raid} ${v}로 참여해요.`;
+  if(w&&w.level!==v){ops.push(slotOp(w.id,{[w.i]:''}));un.push(slotOp(w.id,{[w.i]:id}));msg+=` ${w.level} ${gname(raid,w.n)} 자리에서도 뺐어요.`}
+  save(msg,ops,un)}
 const byOrder=(a,b)=>(a.order??0)-(b.order??0)||(a.id<b.id?-1:1);
-let down=false,late=false; /* 누르는 중에는 다시 그리지 않아야 클릭이 사라지지 않는다 */
-addEventListener('pointerdown',()=>down=true,true);
+let down=false,late=false,drawing=false; /* 누르는 중에는 다시 그리지 않아야 클릭이 사라지지 않는다 */
+addEventListener('pointerdown',e=>down=e.target.tagName!=='SELECT',true); /* 드롭다운을 펼치면 pointerup이 오지 않을 수 있다 */
 for(const x of['pointerup','pointercancel'])addEventListener(x,()=>{down=false;if(late)setTimeout(()=>{late=false;render()},0)},true);
 const acctNames=()=>[...new Set([...accts,...chars.map(c=>c.account)])];
 function render(force){
   if(down){late=true;return}
-  const a=document.activeElement;draw(force);
-  if(a!==document.activeElement){const t=a.isConnected?a:a.id&&$(a.id);if(t)t.focus({preventScroll:true})}}
+  const a=document.activeElement;drawing=true;
+  try{draw(force);if(a!==document.activeElement){const t=a.isConnected?a:a.id&&$(a.id);if(t)t.focus({preventScroll:true})}}finally{drawing=false}}
 function draw(force){
   if(!got.chars||!got.raids||!got.cuts||!got.order||!got.accts)return;
   const at=new Map(order.map((id,i)=>[id,i])),pos=c=>at.get(c.id)??1e9;
   chars=[...data.chars].map(([id,v])=>({...v,id})).sort((a,b)=>pos(a)-pos(b)||byOrder(a,b));
   raids=[...data.raids].map(([id,v])=>({...v,id})).sort(byOrder);
-  const list=$('list'),busy=list.contains(document.activeElement)&&document.activeElement.tagName==='INPUT';
+  const list=$('list'),busy=list.contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName);
   for(const[id,r]of rows)if(!data.chars.has(id)){r.tr.remove();rows.delete(id)}
   for(const c of chars){if(!rows.has(c.id))rows.set(c.id,mkRow(c.id));paint(rows.get(c.id),c)}
   if(!busy){ /* 입력 중에는 줄 순서를 옮기지 않는다 */
@@ -251,12 +274,14 @@ function draw(force){
       x.t.hidden=!show.length;x.none.hidden=show.length>0;
       x.h.replaceChildren(n,el('small','',`${show.length}명`));
       x.head.replaceChildren(...['캐릭터','현재 투력','다음 보상'].map(t=>el('th','',t)),...[...groups()].map(([name,g])=>{const h=el('th'),b=h.appendChild(tint(el('div','rh',name),RC[name]));b.append(...g.map(r=>el('small','',`${r.level} 컷 ${fmt(r.cut)} · 공팟 ${fmt(r.party)}`)));return h}));
-      x.body.replaceChildren(...show.map(c=>rows.get(c.id).tr));list.append(x.s)}}
+      const trs=show.map(c=>rows.get(c.id).tr);if(trs.length!==x.body.children.length||trs.some((t,i)=>x.body.children[i]!==t))x.body.replaceChildren(...trs)}
+    /* 자리가 같으면 다시 붙이지 않는다. 붙였다 떼면 포커스와 스크롤이 풀린다 */
+    const ss=names.map(n=>secs.get(n).s);if(ss.some((e,i)=>list.children[i]!==e))list.replaceChildren(...ss)}
   $('empty').hidden=acctNames().length>0;$('cfg').hidden=false;$('add').disabled=$('addacct').disabled=$('sortbtn').disabled=false;$('refresh').disabled=renewing;$('refresh').hidden=!db?.lookup||document.body.classList.contains('sorting');
   if(force||!$('cfg').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')config();
   if(view==='party')drawParty();
   if(locked)lock()}
-document.addEventListener('focusout',e=>{if(e.target.closest('#list,#cfg'))setTimeout(()=>{const a=document.activeElement;if(!a.closest('#list input,#cfg input'))render()},0)});
+document.addEventListener('focusout',e=>{if(!drawing&&e.target.closest('#list,#cfg'))setTimeout(()=>{const a=document.activeElement;if(!a.closest('#list input,#list select,#cfg input'))render()},0)});
 /* 공팟 투력 */
 function config(){$('rcfg').replaceChildren(...raids.map(r=>{const l=el('label'),i=el('input');l.append(tag(r.name,RC[r.name]),tag(r.level,LC[r.level]),el('small','',`컷 ${fmt(r.cut)}`),i);
   i.id='rp-'+r.id;i.inputMode='numeric';i.autocomplete='off';i.value=fmt(r.party);i.setAttribute('aria-label',rname(r)+' 공팟 투력');i.onfocus=()=>i.select();i.onkeydown=e=>{if(e.key==='Enter')i.blur()};
@@ -396,7 +421,8 @@ const plist=(raid,level)=>[...pdocs()].map(([id,d])=>({...d,id})).filter(p=>p.ra
 const placed=raid=>{const m=new Map;for(const lv of new Set(plist(raid).map(p=>p.level)))plist(raid,lv).forEach((p,n)=>seatsOf(p).forEach((c,i)=>{if(c)m.set(c.id,{id:p.id,i,level:lv,n})}));return m};
 const gname=(raid,n)=>sizeOf(raid)>4?`${n+1}공대`:`파티 ${n+1}`;
 const rule=()=>raids.find(r=>r.name===cur.raid&&r.level===cur.level);
-const best=c=>{const x=pick(c.power,groups().get(cur.raid));return c.power<x.cut?null:x.level};
+const aim=c=>goal(c,cur.raid);
+const aimNote=(c,level)=>{const b=aim(c);return b===level||c.power<rule().cut?[]:b===null?[['미참으로 정해 둔 캐릭터예요',1]]:[[`${b} 참여로 정해 둔 캐릭터예요`,0]]};
 const blank=()=>({raid:cur.raid,level:cur.level,...Object.fromEntries([1,2,3,4,5,6,7,8].map(i=>['s'+i,'']))});
 const newId=()=>shared?db.collection('parties').doc().id:crypto.randomUUID();
 const avg=a=>a.length?a.reduce((s,c)=>s+c.power,0)/a.length:0;
@@ -419,9 +445,9 @@ function drawParty(){
   seg('plevel',[...lv].reverse().map(r=>[r.level,plist(cur.raid,r.level).length+unit]),'level',LC);
   const r=rule(),ps=plist(cur.raid,cur.level),at=placed(cur.raid);
   $('padd').textContent=unit==='공대'?'공격대 추가':'파티 추가';$('pnote').hidden=shared||!fresh.chars;
-  for(const b of['padd','pauto','pclear'])$(b).disabled=locked;$('pclear').disabled||=!ps.length;
-  const mine=chars.filter(c=>best(c)===cur.level),free=mine.filter(c=>!at.has(c.id));
-  $('psum').textContent=`컷 ${fmt(r.cut)} · 공팟 ${fmt(r.party)} · 이 난이도가 최고인 캐릭터 ${mine.length}명 중 ${free.length}명 미배치`;
+  for(const b of['padd','pauto','pclear'])$(b).disabled=locked;$('pclear').disabled||=!ps.length;$('ptext').disabled=!ps.some(p=>seatsOf(p).some(Boolean));
+  const mine=chars.filter(c=>aim(c)===cur.level),free=mine.filter(c=>!at.has(c.id));
+  $('psum').textContent=`컷 ${fmt(r.cut)} · 공팟 ${fmt(r.party)} · 이 난이도로 가는 캐릭터 ${mine.length}명 중 ${free.length}명 미배치`;
   $('plistg').replaceChildren(...ps.map((p,n)=>{const s=seatsOf(p),f=s.filter(Boolean),box=el('section','grp'),h=box.appendChild(el('div','gh')),t=h.appendChild(el('h2','',gname(cur.raid,n)));
     t.append(el('small','',`${f.length}/${s.length}명${f.length?' · 평균 '+fmt(Math.round(avg(f))):''}`));
     const del=h.appendChild(el('button','','삭제'));del.id='gd-'+p.id;del.disabled=locked;del.setAttribute('aria-label',gname(cur.raid,n)+' 삭제');
@@ -430,13 +456,13 @@ function drawParty(){
     const pts=box.appendChild(el('div','pts'));
     for(let q=0;q<s.length;q+=4){const four=s.slice(q,q+4),ff=four.filter(Boolean),d=pts.appendChild(el('div','pt')),hd=d.appendChild(el('h3','',s.length>4?`파티 ${q/4+1}`:'구성'));
       if(ff.length)hd.append(el('small','','평균 '+fmt(Math.round(avg(ff)))));
-      four.forEach((c,k)=>{const b=seatBtn(c,q+k,c?powerNote(c,r):[]);b.id=`st-${p.id}-${q+k}`;b.disabled=locked;b.onclick=()=>openSeat(p.id,q+k);d.append(b)});
+      four.forEach((c,k)=>{const b=seatBtn(c,q+k,c?[...aimNote(c,p.level),...powerNote(c,r)]:[]);b.id=`st-${p.id}-${q+k}`;b.disabled=locked;b.onclick=()=>openSeat(p.id,q+k);d.append(b)});
       const w=[],sup=ff.filter(isSup).length,dc=dupes(ff.map(c=>clsOf(c.name)));
       if(ff.length>2&&!sup)w.push('서포터가 없어요');if(sup>1)w.push(`서포터가 ${sup}명이에요`);if(dc.length)w.push('직업이 겹쳐요: '+dc.join(', '));
       const sy=[...new Set(ff.flatMap(synOf))];if(sy.length)d.append(el('p','','시너지 '+sy.join(' · ')));if(w.length)d.append(el('p','warn',w.join(' / ')))}
     return box}));
   if(!ps.length)$('plistg').appendChild(el('p','none',`아직 ${cur.raid} ${cur.level} 구성이 없어요. 자동 추천을 누르거나 직접 추가해 주세요.`)).style.paddingTop='24px';
-  const pool=$('pool');pool.replaceChildren(el('h2','','미배치 캐릭터'),el('p','',free.length?`${cur.raid}에서 갈 수 있는 최고 난이도가 ${cur.level}인 캐릭터예요.`:`${cur.level}에 넣을 캐릭터가 모두 배치됐거나 없어요.`));
+  const pool=$('pool');pool.replaceChildren(el('h2','','미배치 캐릭터'),el('p','',free.length?`${cur.raid} ${cur.level}로 가는 캐릭터예요. 참여 난이도는 투력 관리에서 바꿀 수 있어요.`:`${cur.level}에 넣을 캐릭터가 모두 배치됐거나 없어요.`));
   for(const a of acctNames()){const m=free.filter(c=>c.account===a);if(!m.length)continue;const ch=el('div','chips');for(const c of m){const x=el('span','',c.name);x.append(el('small','',(isSup(c)?'서폿 ':'')+fmt(c.power)));ch.append(x)}pool.append(el('h3','',a),ch)}
   if($('pdlg').open)fillSeat()}
 
@@ -446,14 +472,14 @@ function fillSeat(){const p=pdocs().get(seat.id),r=rule();if(!p){$('pdlg').close
   const{id,i}=seat,s=seatsOf(p),now=s[i],at=placed(p.raid),n=plist(p.raid,p.level).findIndex(x=>x.id===id);
   $('pt').textContent=`${gname(p.raid,n)}${s.length>4?` 파티 ${Math.floor(i/4)+1}`:''} · ${i%4===3?'서포터':'딜러'} 자리`;$('pout').hidden=!now;
   const four=s.slice(i-i%4,i-i%4+4).filter((c,k)=>c&&k!==i%4),wantSup=i%4===3;
-  const items=chars.filter(c=>c.power>=r.cut&&c.id!==now?.id).map(c=>{const w=at.get(c.id),same=w?.id===id,clash=!same&&s.some((x,k)=>x&&k!==i&&x.account===c.account),notes=[],b=best(c);
+  const items=chars.filter(c=>aim(c)&&c.power>=r.cut&&c.id!==now?.id).map(c=>{const w=at.get(c.id),same=w?.id===id,clash=!same&&s.some((x,k)=>x&&k!==i&&x.account===c.account),notes=[],b=aim(c);
     if(clash)notes.push(['같은 계정의 캐릭터가 이미 있어요',1]);if(w)notes.push([same?'이 공격대의 다른 자리와 맞바꿔요':`${w.level} ${gname(p.raid,w.n)}에서 옮겨요`,0]);
-    if(b!==p.level)notes.push([`${b}까지 갈 수 있어요`,0]);if(!same&&four.some(x=>clsOf(x.name)===clsOf(c.name)))notes.push(['파티에 같은 직업이 있어요',1]);
+    notes.push(...aimNote(c,p.level));if(!same&&four.some(x=>clsOf(x.name)===clsOf(c.name)))notes.push(['파티에 같은 직업이 있어요',1]);
     notes.push(...powerNote(c,r));
     return{c,clash,notes,rank:[clash,isSup(c)!==wantSup,!!w,b!==p.level,-c.power]}});
   items.sort((a,b)=>{for(let k=0;k<5;k++){const d=a.rank[k]-b.rank[k];if(d)return d}return 0});
   const top=$('plist').scrollTop;
-  $('plist').replaceChildren(...items.map(({c,clash,notes})=>{const b=seatBtn(c,i,notes);b.disabled=clash||locked;b.onclick=()=>put(c.id);return b}));if(!items.length)$('plist').append(el('p','none','이 난이도 컷을 넘는 캐릭터가 없어요.'));$('plist').scrollTop=top;return true}
+  $('plist').replaceChildren(...items.map(({c,clash,notes})=>{const b=seatBtn(c,i,notes);b.disabled=clash||locked;b.onclick=()=>put(c.id);return b}));if(!items.length)$('plist').append(el('p','none','이 난이도에 넣을 수 있는 캐릭터가 없어요.'));$('plist').scrollTop=top;return true}
 const slotOp=(id,ch)=>['update','parties/'+id,Object.fromEntries(Object.entries(ch).map(([i,v])=>['s'+(+i+1),v]))];
 function put(cid){const{id,i}=seat,p=pdocs().get(id),old=p?.['s'+(i+1)]??'',w=cid&&placed(p.raid).get(cid),c=data.chars.get(cid||old);$('pdlg').close();if(!p)return;
   const ops=[],un=[];
@@ -463,6 +489,17 @@ function put(cid){const{id,i}=seat,p=pdocs().get(id),old=p?.['s'+(i+1)]??'',w=ci
 $('pout').onclick=()=>put('');$('pclose').onclick=()=>$('pdlg').close();
 $('padd').onclick=()=>{const p='parties/'+newId();saveP('빈 구성을 추가했어요.',[['set',p,{...blank(),order:last([...pdocs().values()])}]],[['delete',p]])};
 $('pclear').onclick=()=>{const ps=plist(cur.raid,cur.level);saveP(`${cur.raid} ${cur.level} 구성을 모두 비웠어요.`,ps.map(p=>['delete','parties/'+p.id]),ps.map(({id,...v})=>['set','parties/'+id,v]))};
+
+/* 텍스트로 출력: party.html과 같은 형식. 한 줄이 4인 파티 하나이고 아무도 없는 파티는 뺀다 */
+const partyText=()=>{const t=`${cur.raid} ${cur.level}`,big=sizeOf(cur.raid)>4,out=[`## ${t}`];
+  plist(cur.raid,cur.level).forEach((p,n)=>{const s=seatsOf(p);for(let q=0;q<s.length;q+=4){const f=s.slice(q,q+4).filter(Boolean);
+    if(f.length)out.push(`**${t}**${big?` [${n+1}공대-${q/4+1}]`:''} : ${f.map(c=>`${c.account}-${c.name}`).join(', ')}`)}});
+  return[...out,'='.repeat(69)].join('\n')};
+let copied;const copyLabel=t=>{clearTimeout(copied);$('tcopy').textContent=t};
+$('ptext').onclick=()=>{$('tout').value=partyText();copyLabel('복사');$('tdlg').showModal();$('tcopy').focus();$('tout').scrollTop=0};
+$('tclose').onclick=()=>$('tdlg').close();
+$('tcopy').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText($('tout').value)}catch{$('tout').select();ok=document.execCommand('copy')}
+  copyLabel(ok?'복사됨':'직접 복사해 주세요');copied=setTimeout(()=>copyLabel('복사'),1500)};
 
 /* 자동 추천: 이미 넣은 자리는 그대로 두고 빈 자리와 새 공격대를 채운다.
    여러 번 무작위로 짜 본 뒤 많이 배치되고, 서포터가 있고, 직업 시너지가 겹치지 않고, 평균 투력이 고른 안을 고른다. */
@@ -488,7 +525,7 @@ function plan(pool,fixed,size){
   for(let go=true,k=0,end=performance.now()+600;go&&k<20&&performance.now()<end;k++){go=false;for(const[a,i]of free)for(const[b,j]of free){if(a>=b)continue;const x=win[a][i],y=win[b][j];if(isSup(x)!==isSup(y))continue;
     win[a][i]=y;win[b][j]=x;if(fits(win[a],i,y)&&fits(win[b],j,x)){const s=score(win);if(s>ws+1e-6){ws=s;go=true;continue}}win[a][i]=x;win[b][j]=y}}
   return win}
-$('pauto').onclick=()=>{const at=placed(cur.raid),ps=plist(cur.raid,cur.level),pool=chars.filter(c=>best(c)===cur.level&&!at.has(c.id));
+$('pauto').onclick=()=>{const at=placed(cur.raid),ps=plist(cur.raid,cur.level),pool=chars.filter(c=>aim(c)===cur.level&&!at.has(c.id));
   if(!pool.length){say('추천할 미배치 캐릭터가 없어요.');return}
   const fixed=ps.map(p=>seatsOf(p)),win=plan(pool,fixed,sizeOf(cur.raid)),ops=[],un=[];let k=0,o=last([...pdocs().values()]);
   win.forEach((g,a)=>{const ch={},was={};g.forEach((c,i)=>{if(c&&!fixed[a]?.[i]){ch[i]=c.id;was[i]='';k++}});if(!Object.keys(ch).length)return;
