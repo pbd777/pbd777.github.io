@@ -94,7 +94,7 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 .seg{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px}
 .seg button{border:2px solid var(--c);font-weight:700}.seg button[aria-pressed=true]{background:var(--c);color:#fff}.seg small{font-weight:400;margin-left:6px}
 .tools #pstate{flex:1 1 160px;color:var(--soft);font-size:14px}
-#psum{padding-top:14px;font-size:14px;color:var(--soft)}#pnote{margin-top:12px;padding:10px 14px;border-radius:6px;background:var(--tint);font-size:14px}
+#psum{padding-top:14px;font-size:14px;color:var(--soft)}#pnote.dirty{border-color:var(--hot);color:var(--hot);background:none}#pnote{border:1px solid transparent;margin-top:12px;padding:10px 14px;border-radius:6px;background:var(--tint);font-size:14px}
 #plistg{display:grid;gap:16px;margin-top:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr))}#plistg.big{grid-template-columns:repeat(auto-fill,minmax(min(100%,540px),1fr))}#plistg .none{grid-column:1/-1}
 .grp{border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;padding:8px 12px 14px;background:var(--bg);container-type:inline-size}
 .gh .grip{display:block;flex:none;width:36px;min-height:44px}.gh{cursor:grab;user-select:none;-webkit-user-select:none}
@@ -133,13 +133,13 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 </div>
 <section id="v-party" hidden>
 <div class="seg" id="praid" role="group" aria-label="레이드"></div><div class="seg" id="plevel" role="group" aria-label="난이도"></div>
-<p id="pnote" hidden>지금은 이 기기에만 저장돼요. Apps Script를 새 버전으로 배포하면 구글 시트에 저장되고 다른 기기에서도 보여요.</p>
+<p id="pnote" role="status" hidden></p>
 <div class="tools"><span id="pstate" role="status"></span>
 <button id="pclear">모두 비우기</button><button id="padd"></button><button id="psave">구성 저장</button><button id="pload">불러오기</button><button id="ptext">텍스트로 출력</button><button id="pauto" class="main">자동 추천</button></div>
 <p id="psum"></p><div id="plistg"></div><section id="pool"></section></section>
 </main>
 <dialog id="sdlg"><form id="sform" novalidate><h2>구성 저장</h2><p id="s-what"></p><label>이름<input id="s-name" autocomplete="off" maxlength="40"></label><p id="s-hint" role="status"></p><div class="row"><button type="button" id="s-close">닫기</button><button class="main">저장</button></div></form></dialog>
-<dialog id="ldlg"><h2>저장한 구성 불러오기</h2><p>불러오면 그 난이도의 지금 구성을 저장본으로 바꿔요.</p><div id="l-list"></div><div class="row"><button type="button" id="l-close">닫기</button></div></dialog>
+<dialog id="ldlg"><h2>저장한 구성 불러오기</h2><p>불러오면 그 난이도의 지금 구성을 저장본으로 바꿔요. 저장하지 않은 변경은 사라져요.</p><div id="l-list"></div><div class="row"><button type="button" id="l-close">닫기</button></div></dialog>
 <dialog id="tdlg"><h2>텍스트로 출력</h2><textarea id="tout" readonly rows="10" aria-label="파티 구성 텍스트"></textarea><div class="row"><button type="button" id="tclose">닫기</button><button type="button" id="tcopy" class="main">복사</button></div></dialog>
 <dialog id="pdlg"><h2 id="pt"></h2><div id="plist"></div><div class="row"><button type="button" id="pout">자리 비우기</button><button type="button" id="pclose">닫기</button></div></dialog>
 <dialog id="dlg"><form id="form" novalidate><h2 id="dt"></h2>
@@ -195,7 +195,10 @@ const rname=r=>r.name+' '+r.level;
 
 /* 저장: 한 번에 하나씩, 실패하면 화면을 저장된 값으로 되돌린다 */
 let chain=Promise.resolve();
-const run=ops=>chain=(db.batch?db.batch(ops):chain.then(async()=>{for(const[k,path,v]of ops){const d=db.doc(path);await(k==='delete'?d.delete():d[k](v))}})).then(()=>true).catch(e=>{
+/* 파티 구성은 이 기기에서만 편집하고 "구성 저장"을 눌러야 시트에 남는다. 캐릭터 변경과 섞여 있으면 시트 저장이 끝난 뒤에 반영한다 */
+const run=ops=>{const mine=ops.filter(o=>o[1].startsWith('parties/')),rest=ops.filter(o=>!mine.includes(o));if(!rest.length){editParties(mine);return Promise.resolve(true)}
+  return send(rest).then(ok=>{if(ok&&mine.length)editParties(mine);return ok})};
+const send=ops=>chain=(db.batch?db.batch(ops):chain.then(async()=>{for(const[k,path,v]of ops){const d=db.doc(path);await(k==='delete'?d.delete():d[k](v))}})).then(()=>true).catch(e=>{
   if(e?.code==='invalid_argument'){locked=true;lock();say('보기 권한만 있어서 저장되지 않았어요.')}
   else if(e?.code==='no_key')say('편집 암호를 넣지 않아 저장하지 않았어요.');
   else if(e?.code==='gone')say('다른 사람이 이미 삭제한 항목이에요.');
@@ -420,23 +423,20 @@ const KNOWN=[...new Set([...SUPS,...Object.values(SYN).flat()])].map(c=>[c,c]).c
 const clsOf=n=>KNOWN.find(([k])=>n.includes(k))?.[1]??n.replace(/\d+$/,'').trim();
 const isSup=c=>SUPS.includes(clsOf(c.name)),synOf=c=>Object.keys(SYN).filter(k=>SYN[k].includes(clsOf(c.name)));
 const dupes=a=>[...new Set(a.filter((x,i)=>a.indexOf(x)!==i))];
-let server={},remoteP=new Map,shared=!!window.claude,cur={raid:store.get('p-raid'),level:store.get('p-level')},view='power',seat=null;
-let localP=new Map;try{localP=new Map(Object.entries(JSON.parse(store.get('parties'))??{}))}catch{}
-const pdocs=()=>shared?remoteP:localP;
-let partyOrder=new Map;const byPlace=(a,b)=>(partyOrder.get(a.id)??1e9)-(partyOrder.get(b.id)??1e9)||byOrder(a,b);
+let server={},cur={raid:store.get('p-raid'),level:store.get('p-level')},view='power',seat=null;
+let localP=new Map,links={};try{localP=new Map(Object.entries(JSON.parse(store.get('parties'))??{}))}catch{}try{links=JSON.parse(store.get('p-links'))??{}}catch{} /* links: 난이도마다 마지막으로 저장하거나 불러온 저장본의 ID */
+const pdocs=()=>localP;
 const keepLocal=()=>store.set('parties',JSON.stringify(Object.fromEntries(localP)));
-const saveP=async(msg,ops,undo)=>{if(shared)return save(msg,ops,undo);
-  const put=o=>{for(const[k,p,v]of o){const id=p.split('/')[1];k==='delete'?localP.delete(id):localP.set(id,k==='update'?{...localP.get(id),...v}:v)}keepLocal();render()};
-  put(ops);say(msg);if(undo){$('toast').lastChild.hidden=false;$('toast').lastChild.onclick=()=>{put(undo);say('되돌렸어요.')}}};
+const editParties=ops=>{for(const[k,p,v]of ops){const id=p.split('/')[1];k==='delete'?localP.delete(id):localP.set(id,k==='update'?{...localP.get(id),...v}:v)}keepLocal();render()};
 const seatsOf=(d,n=sizeOf(d.raid))=>Array.from({length:n},(_,i)=>{const id=d['s'+(i+1)],c=id&&data.chars.get(id);return c?{...c,id}:null});
-const plist=(raid,level)=>[...pdocs()].map(([id,d])=>({...d,id})).filter(p=>p.raid===raid&&(!level||p.level===level)).sort(byPlace);
+const plist=(raid,level)=>[...pdocs()].map(([id,d])=>({...d,id})).filter(p=>p.raid===raid&&(!level||p.level===level)).sort(byOrder);
 const placed=raid=>{const m=new Map;for(const lv of new Set(plist(raid).map(p=>p.level)))plist(raid,lv).forEach((p,n)=>seatsOf(p).forEach((c,i)=>{if(c)m.set(c.id,{id:p.id,i,level:lv,n})}));return m};
 const gname=(raid,n)=>sizeOf(raid)>4?`${n+1}공대`:`파티 ${n+1}`;
 const rule=()=>raids.find(r=>r.name===cur.raid&&r.level===cur.level);
 const aim=c=>goal(c,cur.raid);
 const aimNote=(c,level)=>{const b=aim(c);return b===level||c.power<rule().cut?[]:b===null?[['미참으로 정해 둔 캐릭터예요',1]]:[[`${b} 참여로 정해 둔 캐릭터예요`,0]]};
 const blank=()=>({raid:cur.raid,level:cur.level,...Object.fromEntries([1,2,3,4,5,6,7,8].map(i=>['s'+i,'']))});
-const newId=()=>shared?db.collection('parties').doc().id:crypto.randomUUID();
+const newId=()=>crypto.randomUUID();
 const avg=a=>a.length?a.reduce((s,c)=>s+c.power,0)/a.length:0;
 
 /* 화면 */
@@ -454,9 +454,10 @@ function drawParty(){
   const seg=(box,items,key,col)=>$(box).replaceChildren(...items.map(([v,n])=>{const b=tint(el('button','',v),col[v]);b.id=box+'-'+v;b.append(el('small','',n));b.setAttribute('aria-pressed',cur[key]===v);b.onclick=()=>{cur[key]=v;store.set('p-'+key,v);render()};return b}));
   seg('praid',[...g.keys()].map(n=>[n,sizeOf(n)+'인']),'raid',RC);
   const unit=sizeOf(cur.raid)>4?'공대':'파티';
-  seg('plevel',[...lv].reverse().map(r=>[r.level,plist(cur.raid,r.level).length+unit]),'level',LC);
+  seg('plevel',[...lv].reverse().map(r=>[r.level,plist(cur.raid,r.level).length+unit+(unsaved(cur.raid,r.level)?' · 미저장':'')]),'level',LC);
   const r=rule(),ps=plist(cur.raid,cur.level),at=placed(cur.raid);
-  $('padd').textContent=unit==='공대'?'공격대 추가':'파티 추가';$('pnote').hidden=shared||!fresh.chars;
+  $('padd').textContent=unit==='공대'?'공격대 추가':'파티 추가';const link=linked(cur.raid,cur.level),dirty=unsaved(cur.raid,cur.level);$('pnote').hidden=!ps.length&&!link;$('pnote').classList.toggle('dirty',dirty);
+  $('pnote').textContent=dirty?(link?`"${link.name}"에서 바뀐 내용이 있어요. "구성 저장"을 눌러야 시트에 남아요.`:'아직 저장하지 않은 구성이에요. "구성 저장"을 눌러야 시트에 남아요.'):link?`저장한 "${link.name}" 구성과 같아요.`:'빈 구성이에요.';
   for(const b of['padd','pauto','pclear'])$(b).disabled=locked;$('pclear').disabled||=!ps.length;$('ptext').disabled=!ps.some(p=>seatsOf(p).some(Boolean));$('psave').disabled=locked||$('ptext').disabled;$('pload').disabled=locked;$('plistg').className=unit==='공대'?'big':'';
   const mine=chars.filter(c=>aim(c)===cur.level),free=mine.filter(c=>!at.has(c.id));
   $('psum').textContent=`컷 ${fmt(r.cut)} · 공팟 ${fmt(r.party)} · 이 난이도로 가는 캐릭터 ${mine.length}명 중 ${free.length}명 미배치`;
@@ -464,7 +465,7 @@ function drawParty(){
     t.append(el('small','',`${f.length}/${s.length}명${f.length?' · 평균 '+fmt(Math.round(avg(f))):''}`));
     box.dataset.id=p.id;gp.type='button';gp.id='gg-'+p.id;gp.disabled=locked;gp.setAttribute('aria-label',gname(cur.raid,n)+' 순서 옮기기. 화살표 키로도 옮길 수 있어요.');dragCard(h,box);
     const del=h.appendChild(el('button','','삭제'));del.id='gd-'+p.id;del.disabled=locked;del.setAttribute('aria-label',gname(cur.raid,n)+' 삭제');
-    del.onclick=()=>{const{id,...v}=p;saveP(`${gname(cur.raid,n)} 구성을 삭제했어요.`,[['delete','parties/'+id]],[['set','parties/'+id,v]])};
+    del.onclick=()=>{const{id,...v}=p;save(`${gname(cur.raid,n)} 구성을 삭제했어요.`,[['delete','parties/'+id]],[['set','parties/'+id,v]])};
     const dupA=dupes(f.map(c=>c.account));if(dupA.length)box.append(el('p','warn',`같은 계정이 두 번 들어 있어요: ${dupA.join(', ')}`));
     const pts=box.appendChild(el('div','pts'));if(s.length===4)pts.style.gridTemplateColumns='1fr';
     for(let q=0;q<s.length;q+=4){const four=s.slice(q,q+4),ff=four.filter(Boolean),d=pts.appendChild(el('div','pt')),hd=s.length>4&&d.appendChild(el('h3','',`파티 ${q/4+1}`));
@@ -498,21 +499,18 @@ function put(cid){const{id,i}=seat,p=pdocs().get(id),old=p?.['s'+(i+1)]??'',w=ci
   const ops=[],un=[];
   if(w?.id===id){ops.push(slotOp(id,{[i]:cid,[w.i]:old}));un.push(slotOp(id,{[i]:old,[w.i]:cid}))}
   else{ops.push(slotOp(id,{[i]:cid}));un.push(slotOp(id,{[i]:old}));if(w){ops.push(slotOp(w.id,{[w.i]:''}));un.push(slotOp(w.id,{[w.i]:cid}))}}
-  saveP(cid?`${c.name}을(를) 넣었어요.`:`${c?.name??'캐릭터'} 자리를 비웠어요.`,ops,un)}
+  save(cid?`${c.name}을(를) 넣었어요.`:`${c?.name??'캐릭터'} 자리를 비웠어요.`,ops,un)}
 $('pout').onclick=()=>put('');$('pclose').onclick=()=>$('pdlg').close();
-$('padd').onclick=()=>{const p='parties/'+newId();saveP('빈 구성을 추가했어요.',[['set',p,{...blank(),order:last([...pdocs().values()])}]],[['delete',p]])};
-$('pclear').onclick=()=>{const ps=plist(cur.raid,cur.level);saveP(`${cur.raid} ${cur.level} 구성을 모두 비웠어요.`,ps.map(p=>['delete','parties/'+p.id]),ps.map(({id,...v})=>['set','parties/'+id,v]))};
+$('padd').onclick=()=>{const p='parties/'+newId();save('빈 구성을 추가했어요.',[['set',p,{...blank(),order:last([...pdocs().values()])}]],[['delete',p]])};
+$('pclear').onclick=()=>{const ps=plist(cur.raid,cur.level);save(`${cur.raid} ${cur.level} 구성을 모두 비웠어요.`,ps.map(p=>['delete','parties/'+p.id]),ps.map(({id,...v})=>['set','parties/'+id,v]))};
 
-/* 파티 순서: 카드를 끌어 옮기면 그동안 자리가 바로 바뀌고, 놓으면 전체 순서를 config/partyOrder에 저장한다(시트 "파티" 탭의 줄 순서) */
+/* 파티 순서: 카드를 끌어 옮기면 그동안 자리가 바로 바뀌고, 놓으면 순서가 정해진다 */
 const NEEDNEW='Apps Script를 새 버전으로 배포하면 쓸 수 있어요.',canPreset=()=>!!window.claude||!!server.presets;
-const allParties=()=>[...pdocs()].map(([id,d])=>({...d,id})).sort(byPlace);
-const orderOp=ids=>['set','config/partyOrder',{ids}];
-const saveBoard=()=>{const old=allParties().map(p=>p.id),mine=[...$('plistg').children].map(x=>x.dataset.id),set=new Set(mine),q=[...mine],ids=old.map(i=>set.has(i)?q.shift():i);
-  if(ids.join()===old.join()){render();return}
-  if(shared)save('순서를 저장했어요.',[orderOp(ids)],[orderOp(old)]);else{const at=l=>l.map((id,i)=>['update','parties/'+id,{order:i+1}]);saveP('순서를 저장했어요.',at(ids),at(old))}};
-const canMove=()=>{if(!shared||canPreset())return true;say(NEEDNEW);return false};
+const saveBoard=()=>{const old=plist(cur.raid,cur.level),ids=[...$('plistg').children].map(x=>x.dataset.id);if(ids.join()===old.map(p=>p.id).join()){render();return}
+  const at=old.map(p=>p.order);if(new Set(at).size<at.length)at.forEach((_,i)=>at[i]=i+1);
+  save('순서를 바꿨어요.',ids.map((id,i)=>['update','parties/'+id,{order:at[i]}]),old.map((p,i)=>['update','parties/'+p.id,{order:p.order}]))};
 const dragCard=(h,card)=>{
-  h.querySelector('.grip').onkeydown=e=>{const d=/^Arrow(Up|Left)$/.test(e.key)?-1:/^Arrow(Down|Right)$/.test(e.key)?1:0;if(!d||locked)return;e.preventDefault();const o=d<0?card.previousElementSibling:card.nextElementSibling;if(!o||!canMove())return;d<0?card.after(o):card.before(o);saveBoard()};
+  h.querySelector('.grip').onkeydown=e=>{const d=/^Arrow(Up|Left)$/.test(e.key)?-1:/^Arrow(Down|Right)$/.test(e.key)?1:0;if(!d||locked)return;e.preventDefault();const o=d<0?card.previousElementSibling:card.nextElementSibling;if(!o)return;d<0?card.after(o):card.before(o);saveBoard()};
   h.onpointerdown=e=>{if(e.button||locked||e.target.closest('button:not(.grip)')||(e.pointerType!=='mouse'&&!e.target.closest('.grip')))return;
     e.preventDefault();const id=e.pointerId,x0=e.clientX,y0=e.clientY,r=card.getBoundingClientRect(),dx=x0-r.left,dy=y0-r.top;let x=x0,y=y0,ghost=null,hold=null,raf;
     const step=()=>{ghost.style.transform=`translate(${x-dx}px,${y-dy}px) rotate(1deg)`;
@@ -522,7 +520,7 @@ const dragCard=(h,card)=>{
     /* 카드가 한 줄로 쌓이는 좁은 화면에서는 끄는 동안 제목만 남긴다. 잡은 카드가 손가락 아래에 그대로 있게 위치를 맞춘다 */
     const slim=on=>{const b=$('plistg'),was=document.body.classList.contains('slim');if(on?getComputedStyle(b).gridTemplateColumns.split(' ').length>1:!was)return;
       const top=card.getBoundingClientRect().top;document.body.classList.toggle('slim',on);b.style.marginTop='';if(on)b.style.marginTop=16+top-card.getBoundingClientRect().top+'px';else card.scrollIntoView({block:'nearest'})};
-    const begin=()=>{if(!canMove()){finish();return}ghost=card.cloneNode(true);ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));ghost.classList.add('ghost');ghost.style.width=r.width+'px';ghost.inert=true;$('v-party').append(ghost);card.classList.add('hole');document.body.classList.add('carry');slim(true);$('toast').hidden=true;step()};
+    const begin=()=>{ghost=card.cloneNode(true);ghost.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));ghost.classList.add('ghost');ghost.style.width=r.width+'px';ghost.inert=true;$('v-party').append(ghost);card.classList.add('hole');document.body.classList.add('carry');slim(true);$('toast').hidden=true;step()};
     const mv=e=>{if(e.pointerId!==id)return;x=e.clientX;y=e.clientY;if(!ghost&&Math.hypot(x-x0,y-y0)>5)begin()};
     const finish=()=>{cancelAnimationFrame(raf);ghost?.remove();card.classList.remove('hole');document.body.classList.remove('carry');slim(false);removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end)};
     const end=e=>{if(e.pointerId!==id)return;const moved=!!ghost;finish();if(moved)e.type==='pointerup'?saveBoard():render()};
@@ -533,14 +531,19 @@ let presets=new Map;
 const stamp=()=>{const d=new Date,z=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`};
 const samePreset=n=>[...presets].find(([,p])=>p.name===n&&p.raid===cur.raid&&p.level===cur.level);
 const saveHint=()=>{$('s-hint').textContent=samePreset($('s-name').value.trim())?'같은 이름의 구성이 있어요. 저장하면 덮어써요.':''};
-$('psave').onclick=()=>{if(!canPreset()){say(NEEDNEW);return}const d=new Date;$('s-what').textContent=`지금 보이는 ${cur.raid} ${cur.level} 구성을 시트에 저장해요.`;$('s-name').value=`${d.getMonth()+1}/${d.getDate()} ${cur.raid} ${cur.level}`;saveHint();$('sdlg').showModal();$('s-name').select()};
+$('psave').onclick=()=>{if(!canPreset()){say(NEEDNEW);return}const d=new Date;$('s-what').textContent=`지금 보이는 ${cur.raid} ${cur.level} 구성을 시트에 저장해요.`;$('s-name').value=linked(cur.raid,cur.level)?.name??`${d.getMonth()+1}/${d.getDate()} ${cur.raid} ${cur.level}`;saveHint();$('sdlg').showModal();$('s-name').select()};
 $('s-name').oninput=saveHint;$('s-close').onclick=()=>$('sdlg').close();
 $('sform').onsubmit=e=>{e.preventDefault();const name=$('s-name').value.trim();if(!name){$('s-hint').textContent='이름을 적어 주세요.';return}
   const gs=plist(cur.raid,cur.level).map(p=>seatsOf(p)).filter(s=>s.some(Boolean));$('sdlg').close();if(!gs.length){say('저장할 구성이 없어요.');return}
   const old=samePreset(name),path='presets/'+(old?.[0]??db.collection('presets').doc().id),v={name,raid:cur.raid,level:cur.level,at:stamp(),
     text:gs.map((s,n)=>`${gname(cur.raid,n)}: ${s.filter(Boolean).map(c=>`${c.account}-${c.name}`).join(', ')}`).join('\n'),data:JSON.stringify(gs.map(s=>s.map(c=>c?[c.id,c.account,c.name]:0)))};
-  save(`"${name}" 구성을 저장했어요.`,[['set',path,v]],[old?['set',path,old[1]]:['delete',path]])};
+  setLink(path.split('/')[1]);
+  save(`"${name}" 구성을 시트에 저장했어요.`,[['set',path,v]],[old?['set',path,old[1]]:['delete',path]])};
 const readPreset=p=>{try{const d=JSON.parse(p.data);return Array.isArray(d)&&d.every(Array.isArray)?d:null}catch{return null}};
+const linked=(raid,level)=>{const id=links[raid+'|'+level],p=id&&presets.get(id);return p?{...p,id}:null};
+const setLink=id=>{links[cur.raid+'|'+cur.level]=id;store.set('p-links',JSON.stringify(links))};
+const unsaved=(raid,level)=>{const g=plist(raid,level).map(p=>seatsOf(p)).filter(s=>s.some(Boolean)),l=linked(raid,level),d=l&&readPreset(l);if(!g.length)return false;
+  return!d||JSON.stringify(g.map(s=>s.map(c=>c?c.id:0)))!==JSON.stringify(d.map(s=>s.map(c=>c?c[0]:0)))};
 function drawPresets(){const all=[...presets].map(([id,p])=>({...p,id})),here=p=>p.raid===cur.raid&&p.level===cur.level;all.sort((a,b)=>here(b)-here(a)||(a.at<b.at?1:-1));
   $('l-list').replaceChildren(...all.map(p=>{const d=el('div','pre'),t=d.appendChild(el('div')),g=readPreset(p),n=el('b','',p.name);
     t.append(n,el('small','',`${p.raid} ${p.level} · ${g?g.length+(sizeOf(p.raid)>4?'공대':'파티')+' '+g.flat().filter(Boolean).length+'명':'읽을 수 없음'} · ${p.at} 저장`));
@@ -558,7 +561,7 @@ function loadPreset(p,gs){$('ldlg').close();cur.raid=p.raid;cur.level=p.level;st
       used.add(c.id);accts.add(c.account);ch[i]=c.id;n++;const w=at.get(c.id);if(w&&w.level!==p.level){off.set(w.id,{...off.get(w.id),[w.i]:c.id})}});
     const path='parties/'+newId();ops.push(['set',path,{...blank(),...slotOp('',ch)[2],order:o++}]);un.push(['delete',path])}
   let m=0;for(const[id,was]of off){m+=Object.keys(was).length;ops.push(slotOp(id,Object.fromEntries(Object.keys(was).map(i=>[i,'']))));back.push(slotOp(id,was))}
-  un.push(...now.map(({id,...v})=>['set','parties/'+id,v]),...back,orderOp(allParties().map(x=>x.id)));
+  un.push(...now.map(({id,...v})=>['set','parties/'+id,v]),...back);setLink(p.id);
   save(`"${p.name}" 구성을 불러왔어요. ${n}명을 배치했어요.${m?` ${m}명은 다른 난이도에서 옮겼어요.`:''}${lost.length?` 넣지 못한 캐릭터: ${lost.slice(0,3).join(', ')}${lost.length>3?` 외 ${lost.length-3}명`:''}.`:''}`,ops,un);render()}
 
 /* 텍스트로 출력: party.html과 같은 형식. 한 줄이 4인 파티 하나이고 아무도 없는 파티는 뺀다 */
@@ -605,10 +608,9 @@ $('pauto').onclick=()=>{const at=placed(cur.raid),ps=plist(cur.raid,cur.level),p
     if(ps[a]){ops.push(slotOp(ps[a].id,ch));un.push(slotOp(ps[a].id,was))}
     else{const p='parties/'+newId();ops.push(['set',p,{...blank(),...slotOp('',ch)[2],order:o++}]);un.push(['delete',p])}});
   if(!k){say('남은 캐릭터로는 서로 다른 계정 3명을 모을 수 없어 추천할 구성이 없어요.');return}
-  saveP(`${k}명을 배치했어요.${pool.length>k?` ${pool.length-k}명은 남았어요.`:''}`,ops,un)};
-/* 서버가 파티 저장을 지원하기 시작하면 이 기기에만 있던 구성을 한 번 올린다 */
-let moved=false;
-const moveUp=async()=>{if(moved||!shared||!localP.size||remoteP.size||window.claude)return;moved=true;const ops=[...localP].map(([id,v])=>['set','parties/'+id,v]);if(await run(ops)){localP.clear();keepLocal();say('이 기기에 있던 파티 구성을 시트에 올렸어요.')}};
+  save(`${k}명을 배치했어요.${pool.length>k?` ${pool.length-k}명은 남았어요.`:''}`,ops,un)};
+/* 예전에는 바꾸는 대로 시트의 "파티" 탭에 저장했다. 그때의 구성을 이 기기로 한 번만 가져온다 */
+const bringOld=docs=>{if(store.get('p-draft')==='1')return;store.set('p-draft','1');if(docs.length){localP=new Map(docs.map(d=>[d.id,d.data()]));keepLocal();render()}};
 
 /* 연결 */
 const state=t=>{$('state').textContent=$('pstate').textContent=t};
@@ -624,10 +626,9 @@ async function start(h){slow();db=window.claude?await claude.use('db'):sheetDb(S
   db.doc('config/rewards').onSnapshot(s=>{cuts=[...(s.data()?.cuts??[])];seen('cuts',s)},fail);
   db.doc('config/order').onSnapshot(s=>{order=[...(s.data()?.ids??[])];seen('order',s)},fail);
   db.doc('config/accounts').onSnapshot(s=>{accts=[...(s.data()?.names??[])];seen('accts',s)},fail);
-  db.doc('config/partyOrder').onSnapshot(s=>{partyOrder=new Map((s.data()?.ids??[]).map((id,i)=>[id,i]));render()},fail);
   db.collection('presets').onSnapshot(s=>{presets=new Map(s.docs.map(d=>[d.id,d.data()]));render()},fail);
-  db.collection('parties').onSnapshot(s=>{remoteP=new Map(s.docs.map(d=>[d.id,d.data()]));render();if(!s.metadata.fromCache)setTimeout(moveUp)},fail);
-  if(!window.claude)db.doc('config/server').onSnapshot(s=>{server=s.data()??{};shared=!!server.parties;render()},fail);
+  db.collection('parties').onSnapshot(s=>{if(!s.metadata.fromCache)bringOld(s.docs)},fail);
+  if(!window.claude)db.doc('config/server').onSnapshot(s=>{server=s.data()??{};render()},fail);
   if(h?.dlg){const t=setInterval(()=>{if(got.chars){clearInterval(t);open(h.dlg.id,h.dlg.v)}},200);setTimeout(()=>clearInterval(t),10000)}
   if(h?.acct){const t=setInterval(()=>{if(!$('addacct').disabled){clearInterval(t);openAcct(h.acct.id,h.acct.v)}},200);setTimeout(()=>clearInterval(t),10000)}}
 const hot=window.claude?.hot;hot?.snapshot?.(()=>$('dlg').open?{dlg:{id:editing,v:['account','name','power','nick'].map(k=>$('f-'+k).value)}}:$('adlg').open?{acct:{id:acct,v:[$('a-name').value,$('a-chars').value]}}:{});
