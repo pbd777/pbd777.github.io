@@ -86,7 +86,7 @@ body:not(.sorting) #list tr{display:grid;grid-template-columns:repeat(2,minmax(0
 #list td:nth-child(3){grid-area:2/1}#list td:nth-child(2){grid-area:1/2/3/3}#list td:nth-child(1){grid-area:1/1}.nx{font-size:16px}.nx em{display:inline}
 .pw{max-width:130px;margin-left:auto;display:block}
 .st{height:100%;padding:0 0 8px;overflow:hidden;border-color:var(--line)}.st em{display:block;margin:0 0 6px;border-radius:0;padding:3px 10px}.st>:not(em){margin-left:10px}}
-@media(max-width:480px){.tools #state{flex-basis:100%}.tools button{flex:1}}
+@media(max-width:480px){.tools #state{flex-basis:100%}.tools button{flex:1}#v-power .tools button{flex:1 1 40%}}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px}
 nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;color:#fff}nav button[aria-current=page]{background:#fff;color:#0e4a4d;font-weight:700}
 .seg{display:flex;flex-wrap:wrap;gap:8px;padding-top:16px}
@@ -112,6 +112,7 @@ nav{display:flex;gap:4px}nav button{background:none;border-color:transparent;col
 <main>
 <div id="v-power">
 <div class="tools"><span id="state" role="status">불러오는 중이에요.</span>
+<button id="refresh" hidden disabled>투력 새로고침</button>
 <button id="sortbtn" aria-pressed="false" disabled>순서 편집</button>
 <button id="addacct" disabled>계정 추가</button><button id="add" class="main" disabled>캐릭터 추가</button></div>
 <div id="list"></div>
@@ -179,8 +180,8 @@ const run=ops=>chain=(db.batch?db.batch(ops):chain.then(async()=>{for(const[k,pa
   render(true);return false});
 const save=async(msg,ops,undo)=>{if(await run(ops))say(msg,undo)};
 let tt;const say=(m,undo)=>{const t=$('toast');t.hidden=false;t.firstChild.textContent=m;t.lastChild.hidden=!undo;
-  t.lastChild.onclick=async()=>{t.hidden=true;if(await run(undo))say('되돌렸어요.')};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,7000)};
-const lock=()=>{for(const e of document.querySelectorAll('#list input,#cfg input,#list .grip,#sortbtn,#add,#addacct,#aform input,#aform textarea,#aform button:not(#acancel),#form input,#form button:not(#cancel)'))e.disabled=locked};
+  t.lastChild.onclick=async()=>{t.hidden=true;if(await run(undo))say('되돌렸어요.')};clearTimeout(tt);tt=setTimeout(()=>t.hidden=true,Math.max(7000,m.length*130))};
+const lock=()=>{for(const e of document.querySelectorAll('#list input,#cfg input,#list .grip,#sortbtn,#refresh,#add,#addacct,#aform input,#aform textarea,#aform button:not(#acancel),#form input,#form button:not(#cancel)'))e.disabled=locked};
 
 /* 순서 편집: 끌어서 놓으면 전체 순서를 문서 하나(config/order)에 저장한다 */
 const saveOrder=async body=>{const old=chars.map(c=>c.id),mine=[...body.rows].map(r=>r.dataset.id),set=new Set(mine),q=[...mine],ids=old.map(i=>set.has(i)?q.shift():i);
@@ -202,7 +203,7 @@ const grab=(g,tr,put=saveOrder,whole=false)=>{
       removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end);if(e.type==='pointerup')put(body);else render()};
     addEventListener('pointermove',mv);addEventListener('pointerup',end);addEventListener('pointercancel',end);raf=requestAnimationFrame(step)}};
 const mkGrip=()=>{const g=el('button','grip');g.innerHTML='<svg width="18" height="14" aria-hidden="true"><path d="M0 2h18M0 7h18M0 12h18" stroke="currentColor" stroke-width="2"/></svg>';return g};
-$('sortbtn').onclick=()=>{const on=document.body.classList.toggle('sorting');$('sortbtn').textContent=on?'편집 완료':'순서 편집';$('sortbtn').setAttribute('aria-pressed',on);$('add').hidden=$('addacct').hidden=on;hint()};
+$('sortbtn').onclick=()=>{const on=document.body.classList.toggle('sorting');$('sortbtn').textContent=on?'편집 완료':'순서 편집';$('sortbtn').setAttribute('aria-pressed',on);$('add').hidden=$('addacct').hidden=on;$('refresh').hidden=on||!db?.lookup;hint()};
 
 /* 캐릭터 표 */
 const mkRow=id=>{const tr=el('tr'),td=[0,1,2].map(()=>tr.appendChild(el('td')));
@@ -251,7 +252,7 @@ function draw(force){
       x.h.replaceChildren(n,el('small','',`${show.length}명`));
       x.head.replaceChildren(...['캐릭터','현재 투력','다음 보상'].map(t=>el('th','',t)),...[...groups()].map(([name,g])=>{const h=el('th'),b=h.appendChild(tint(el('div','rh',name),RC[name]));b.append(...g.map(r=>el('small','',`${r.level} 컷 ${fmt(r.cut)} · 공팟 ${fmt(r.party)}`)));return h}));
       x.body.replaceChildren(...show.map(c=>rows.get(c.id).tr));list.append(x.s)}}
-  $('empty').hidden=acctNames().length>0;$('cfg').hidden=false;$('add').disabled=$('addacct').disabled=$('sortbtn').disabled=false;
+  $('empty').hidden=acctNames().length>0;$('cfg').hidden=false;$('add').disabled=$('addacct').disabled=$('sortbtn').disabled=false;$('refresh').disabled=renewing;$('refresh').hidden=!db?.lookup||document.body.classList.contains('sorting');
   if(force||!$('cfg').contains(document.activeElement)||document.activeElement.tagName!=='INPUT')config();
   if(view==='party')drawParty();
   if(locked)lock()}
@@ -288,7 +289,7 @@ function openAcct(n,v){if(n&&!acctNames().includes(n))return;acct=n;const k=char
 /* 로스트아크 API: 전투력이 가장 높은 캐릭터가 있는 서버의 캐릭터를 모두 보여 주고 체크한 것만 저장한다. 이름은 시트에서 쓰던 직업 줄임말, 실제 캐릭터명은 nick */
 const SHORT={'디스트로이어':'디트','홀리나이트':'홀나','슬레이어':'슬레','배틀마스터':'배마','인파이터':'인파','기공사':'기공','스트라이커':'스커','브레이커':'브커','데빌헌터':'데헌','블래스터':'블래','호크아이':'호크','스카우터':'스카','건슬링어':'건슬','아르카나':'알카','소서리스':'소서','블레이드':'블레','소울이터':'소울','기상술사':'기상','가디언나이트':'가나','창술사':'창술','차원술사':'차원','트레이서':'트레'};
 const LOOKERR={no_api_key:'Apps Script의 스크립트 속성에 LOA_API_KEY를 넣어 주세요.',bad_api_key:'로스트아크 API 키가 맞지 않거나 만료됐어요.',api_busy:'API 요청이 많아요. 1분 뒤에 다시 시도해 주세요.',api_down:'로스트아크 API가 응답하지 않아요. 점검 중일 수 있어요.',not_found:'그 이름의 캐릭터를 찾지 못했어요.',no_power:'전투력이 표시된 캐릭터가 없어요.',no_key:'편집 암호를 넣어야 불러올 수 있어요.'};
-let lookSeq=0,picks=[];
+let lookSeq=0,picks=[],renewing=false;
 /* 불러온 캐릭터와 이미 있는 캐릭터의 짝. 캐릭터명이 같은 것이 먼저, 캐릭터명이 없는 기존 캐릭터는 같은 직업끼리 투력 순으로 짝짓는다 */
 const pairUp=list=>{const have=acct?chars.filter(c=>c.account===acct).sort((a,b)=>b.power-a.power):[],used=new Set,m=new Map;
   for(const c of list)if(c.nick){const h=have.find(h=>h.nick===c.nick&&!used.has(h));if(h){m.set(c,h);used.add(h)}}
@@ -330,6 +331,21 @@ const mvAcct=d=>{const a=acctNames(),i=a.indexOf(acct),j=i+d;if(i<0)return;if(j<
   $('aerr').textContent='';const b=[...a];[b[i],b[j]]=[b[j],b[i]];save('계정 순서를 바꿨어요.',[setNames(b)],[setNames(a)])};
 $('aup').onclick=()=>mvAcct(-1);$('adown').onclick=()=>mvAcct(1);
 
+/* 등록된 캐릭터의 최신 전투력을 닉네임으로 조회해 달라진 것만 저장한다. API가 분당 100회까지만 받아 한 번에 server.powers명씩 나눈다 */
+$('refresh').onclick=async()=>{const b=$('refresh'),all=[...new Set(chars.map(c=>c.nick).filter(Boolean))],size=server.powers;
+  if(!size){say('Apps Script를 새 버전으로 배포하면 쓸 수 있어요.');return}
+  if(!all.length){say('닉네임이 있는 캐릭터가 없어요. 캐릭터를 눌러 닉네임을 적어 주세요.');return}
+  renewing=true;b.disabled=true;const got=new Map;let err='';
+  try{for(let i=0;i<all.length;i+=size){if(i){b.textContent=`${got.size}/${all.length}명, 1분 대기 중`;await new Promise(f=>setTimeout(f,61000))}
+    b.textContent='불러오는 중';const part=all.slice(i,i+size),r=await db.powers(part);part.forEach((n,k)=>got.set(n,r.powers[k]))}}
+  catch(x){err=LOOKERR[x?.code]??'전투력을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
+  renewing=false;b.disabled=locked;b.textContent='투력 새로고침';
+  if(!got.size){say(err);return}
+  const diff=chars.filter(c=>got.get(c.nick)>0&&got.get(c.nick)!==c.power),who=l=>l.slice(0,3).map(c=>c.nick||c.name).join(', ')+(l.length>3?` 외 ${l.length-3}명`:''),
+    lost=chars.filter(c=>c.nick&&got.get(c.nick)===null),zero=chars.filter(c=>got.get(c.nick)===0),bare=chars.filter(c=>!c.nick);
+  const msg=[diff.length?`${diff.length}명의 투력을 갱신했어요.`:'바뀐 투력이 없어요.',lost.length?`찾지 못한 캐릭터: ${who(lost)}.`:'',zero.length?`전투력 정보가 없는 캐릭터: ${who(zero)}.`:'',bare.length?`닉네임이 없는 ${bare.length}명은 건너뛰었어요.`:'',err].filter(Boolean).join(' ');
+  if(diff.length)save(msg,diff.map(c=>['update','characters/'+c.id,{power:got.get(c.nick)}]),diff.map(c=>['update','characters/'+c.id,{power:c.power}]));else say(msg)};
+
 /* 구글 시트 저장소: 화면 코드가 쓰는 모양은 Claude 저장소와 같다.
    base는 시트에서 받은 값, pend는 아직 저장 중인 변경. 화면에는 둘을 합쳐 보여 준다. */
 const askKey=again=>new Promise(ok=>{const d=$('kdlg');let v=null;$('k-pw').value='';$('kform').querySelector('p').textContent=again?'암호가 맞지 않아요. 다시 넣어 주세요.':'저장하려면 공격대에서 정한 암호가 필요해요. 이 기기에서는 한 번만 넣으면 돼요.';
@@ -351,7 +367,7 @@ const sheetDb=url=>{
   return{
     batch(ops){pend.push(ops);seq++;hint();fire();
       return q=q.catch(()=>{}).then(()=>send({ops})).then(j=>take(j.docs)).finally(()=>{pend=pend.filter(x=>x!==ops);hint();fire()})},
-    lookup:name=>send({action:'lookup',name}),
+    lookup:name=>send({action:'lookup',name}),powers:names=>send({action:'powers',names}),
     saving:()=>pend.length>0,
     doc:p=>({onSnapshot(f){const g=m=>f(snap(m,p));subs.push(g);if(loaded)setTimeout(()=>g(view()))}}),
     collection:c=>({doc:()=>({id:crypto.randomUUID()}),onSnapshot(f){const g=m=>f({docs:Object.keys(m).filter(k=>k.startsWith(c+'/')).map(k=>snap(m,k)),metadata:meta()});subs.push(g);if(loaded)setTimeout(()=>g(view()))}})}};
